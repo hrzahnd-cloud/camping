@@ -56,6 +56,10 @@ def excel(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "
         ["Taxen (durchlaufend, ohne MWST)", "Betrag"],
         *[[t["bezeichnung"], _f(t["betrag"])] for t in saison["taxen"]],
         ["Total Taxen", _f(saison["taxen_total"])], [],
+        ["Taxen-Abrechnung nach Nacht (Grundlage Feratel)", "Betrag"],
+        ["Kurtaxe (von den Gästen bezahlt)", _f(saison["taxen_abrechnung"]["kurtaxe"])],
+        ["Beherbergungsabgabe (vom Betrieb getragen, nicht auf den Rechnungen)", _f(saison["taxen_abrechnung"]["beherbergungsabgabe"])],
+        ["Total abzuliefern", _f(saison["taxen_abrechnung"]["total"])], [],
         ["Einnahmen nach Zahlungseingang (vereinnahmt)", "Betrag"],
         *[[k, _f(v)] for k, v in saison["einnahmen"]["zahlungsarten"].items()],
         ["Total Einnahmen", _f(saison["einnahmen"]["einnahmen"])],
@@ -71,7 +75,7 @@ def excel(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "
         for c in zeile[1:]:
             if isinstance(c.value, float):
                 c.number_format = CHF
-        if zeile[0].value and (str(zeile[0].value).startswith(("MWST auf", "Taxen (", "Einnahmen nach", "Total"))):
+        if zeile[0].value and (str(zeile[0].value).startswith(("MWST auf", "Taxen (", "Taxen-Abrechnung", "Einnahmen nach", "Total"))):
             zeile[0].font = FETT
     ws.column_dimensions["A"].width = 58
     for col in "BCD":
@@ -95,7 +99,7 @@ def excel(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "
     u = uebernachtungen
     _blatt(wb, "Übernachtungen & Taxen",
            ["Monat", "Ankünfte", "Personennächte", "Erwachsene", "davon kurtaxepflichtig", "Kinder", "Kleinkinder",
-            "Kurtaxe", "Beherbergungsabgabe", "Taxen total", *[f"Nächte {p}" for p in plaetze]],
+            "Kurtaxe", "Beherbergungsabgabe (Betrieb)", "Taxen total", *[f"Nächte {p}" for p in plaetze]],
            [[m["name"], m["ankuenfte"], m["personennaechte"], m["erwachsene"], m["erwachsene_kurtaxe"], m["kinder"], m["kleinkinder"],
              _f(m["kurtaxe"]), _f(m["beherbergungsabgabe"]), _f(m["taxen"]), *[m["plaetze"].get(p, 0) for p in plaetze]]
             for m in u["monate"]],
@@ -180,6 +184,12 @@ def pdf(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "")
         zeile([t["bezeichnung"], t["betrag"]], [rand, rechts])
     zeile(["Total Taxen", saison["taxen_total"]], [rand, rechts], True)
 
+    titel("Taxen-Abrechnung nach Nacht (Grundlage Feratel)")
+    ta = saison["taxen_abrechnung"]
+    zeile(["Kurtaxe (von den Gästen bezahlt)", ta["kurtaxe"]], [rand, rechts])
+    zeile(["Beherbergungsabgabe (vom Betrieb getragen)", ta["beherbergungsabgabe"]], [rand, rechts])
+    zeile(["Total abzuliefern", ta["total"]], [rand, rechts], True)
+
     titel("Einnahmen und MWST pro Monat (nach Zahlungseingang)")
     sp = [rand, rand + 150, rand + 235, rand + 330, rand + 415, rechts]
     zeile(["Monat", "Einnahmen", "Taxen", "MWST-pflichtig", "MWST", "vorläufig"], sp, True)
@@ -197,7 +207,7 @@ def pdf(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "")
 
     titel("Übernachtungen und Taxen pro Monat (nach Nacht, Kontrolle zu Feratel)")
     sp = [rand, rand + 120, rand + 190, rand + 260, rand + 330, rand + 410, rechts]
-    zeile(["Monat", "Personennächte", "Erwachsene", "Kinder", "Kleinkinder", "Kurtaxe", "Beherb.-Abgabe"], sp, True)
+    zeile(["Monat", "Personennächte", "Erwachsene", "Kinder", "Kleinkinder", "Kurtaxe", "Beherb. (Betrieb)"], sp, True)
     for m in uebernachtungen["monate"]:
         if m["personennaechte"]:
             zeile([m["name"], m["personennaechte"], m["erwachsene"], m["kinder"], m["kleinkinder"], m["kurtaxe"], m["beherbergungsabgabe"]], sp)

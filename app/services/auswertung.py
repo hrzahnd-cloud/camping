@@ -11,7 +11,10 @@ Auswertungen (Modul «Auswertungen»), so mit dem Betrieb festgelegt (November 2
    Rückerstattungen (negativ) mindern die Einnahmen am Tag der Auszahlung.
 2. Übernachtungen pro Monat nach Nacht (Kontrolle zu Feratel): Personennächte
    Erwachsene/Kinder/Kleinkinder, Kurtaxe nur Pflichtige, Beherbergungsabgabe,
-   Stellplatz-Nächte je Typ, Ankünfte.
+   Stellplatz-Nächte je Typ, Ankünfte. Die Beherbergungsabgabe übernimmt der
+   Betrieb (seit Dezember 2026 nicht auf der Rechnung) – sie wird hier trotzdem
+   ausgewiesen, damit die Zahlungen von Kurtaxe und Beherbergungsabgabe
+   nachvollziehbar sind.
 3. Saison-Zusammenstellung für die Buchhaltung: Rechnungen des Jahres je
    Leistung, MWST je Satz auf den Rechnungstotalen, Taxen, Einnahmen je
    Zahlungsart, offene Rechnungen, Anzahlungen ohne Rechnung.
@@ -226,6 +229,9 @@ def saison(db: Session, jahr: int) -> dict:
     vorauszahlungen = sum((Decimal(str(r.vorauszahlung or 0)) for r in gueltig), NULL)
     ein = einnahmen(db, jahr)
     ohne_rechnung = [z for z in zahlungen_im_jahr(db, jahr) if z["vorlaeufig"]]
+    # Taxen-Abrechnung nach Nacht (Grundlage wie die Meldung über Feratel): Kurtaxe zahlen die Gäste,
+    # die Beherbergungsabgabe übernimmt der Betrieb (nicht auf den Rechnungen, Dezember 2026).
+    ue = uebernachtungen(db, jahr)["total"]
     return {
         "jahr": jahr,
         "rechnungen": {"anzahl": len(gueltig), "storniert": len(rechnungen) - len(gueltig), "total": _r(total),
@@ -237,6 +243,8 @@ def saison(db: Session, jahr: int) -> dict:
                                  "netto": _r(b - mwst_betrag_aus_brutto(b, s))} for s, b in sorted(je_satz.items())],
         "taxen": [{"bezeichnung": k, "betrag": _r(v)} for k, v in sorted(taxen.items())],
         "taxen_total": _r(sum(taxen.values(), NULL)),
+        "taxen_abrechnung": {"kurtaxe": ue["kurtaxe"], "beherbergungsabgabe": ue["beherbergungsabgabe"], "total": ue["taxen"],
+                             "erwachsene_kurtaxe": ue["erwachsene_kurtaxe"], "erwachsene": ue["erwachsene"]},
         "einnahmen": ein["total"],
         "offene_rechnungen": [{"nummer": r.nummer, "datum": r.datum, "gast": f"{r.kunde.vorname} {r.kunde.nachname}",
                                "restbetrag": _r(r.restbetrag)} for r in gueltig if r.status == "offen"],

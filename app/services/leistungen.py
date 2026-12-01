@@ -198,8 +198,20 @@ class TaxZeile:
     betrag: Decimal
 
 
+# Die Beherbergungsabgabe des Kantons übernimmt der Betrieb (Dezember 2026): sie erscheint
+# weder im Aufenthalt noch auf der Rechnung, wird aber in den Auswertungen ausgewiesen
+# (Abrechnung mit Kanton/Feratel). Die Kurtaxe zahlt der Gast.
+VOM_BETRIEB_GETRAGEN = {"beherbergungsabgabe_kanton"}
+
+
+def gast_taxen(db: Session, b: Buchung) -> list[TaxZeile]:
+    """Taxen, die der Gast bezahlt (Aufenthalt, Rechnung): heute nur die Kurtaxe."""
+    return [t for t in taxen(db, b) if t.typ not in VOM_BETRIEB_GETRAGEN]
+
+
 def taxen(db: Session, b: Buchung) -> list[TaxZeile]:
-    """Kurtaxe (nur Pflichtige) und Beherbergungsabgabe (alle Erwachsenen) je Personennacht."""
+    """Kurtaxe (nur Pflichtige) und Beherbergungsabgabe (alle Erwachsenen) je Personennacht – alle Taxen,
+    auch die vom Betrieb getragenen; für Aufenthalt und Rechnung gast_taxen()."""
     saetze = list(db.execute(select(Taxensatz)).scalars())
     summe: dict[str, list] = defaultdict(lambda: [0, Decimal("0.00"), None])
     for z in b.leistungen:

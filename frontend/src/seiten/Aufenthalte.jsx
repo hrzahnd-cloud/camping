@@ -530,7 +530,7 @@ function LeistungenAbschnitt({ id, auf, leist, gesperrt, laeuft, preiseAktiv, au
 
       <div className="taxen">
         <h4>Taxen</h4>
-        {leist.taxen.length === 0 ? <p className="leer klein">Keine Taxen (keine Erwachsenen oder keine Sätze hinterlegt).</p> : (
+        {leist.taxen.length === 0 ? <p className="leer klein">Keine Kurtaxe (keine kurtaxepflichtigen Erwachsenen oder keine Sätze hinterlegt).</p> : (
           <dl className="tax-liste">
             {leist.taxen.map((t) => (
               <div key={t.typ} className="tax-zeile"><dt>{t.bezeichnung}</dt>
@@ -538,7 +538,7 @@ function LeistungenAbschnitt({ id, auf, leist, gesperrt, laeuft, preiseAktiv, au
             ))}
           </dl>
         )}
-        <p className="hinweis klein">Beherbergungsabgabe für alle Erwachsenen, Kurtaxe nur für Kurtaxepflichtige. Kinder und Kleinkinder ohne Taxen.</p>
+        <p className="hinweis klein">Kurtaxe nur für Kurtaxepflichtige, Kinder und Kleinkinder ohne. Die Beherbergungsabgabe übernimmt der Betrieb (in den Auswertungen ausgewiesen).</p>
       </div>
 
       {preiseAktiv && (

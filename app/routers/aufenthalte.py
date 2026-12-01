@@ -447,7 +447,7 @@ class Abwesenheit(BaseModel):
 
 def _leistungen(db: Session, b: Buchung) -> Leistungen:
     zeilen = sorted(b.leistungen, key=lambda z: ([a.code for a in lst.ARTEN].index(z.art) if z.art in lst.ART else 99, z.von))
-    taxen = lst.taxen(db, b)
+    taxen = lst.gast_taxen(db, b)
     rechnung = pr.berechne(db, b, lambda art: lst.ART[art].artikel_code if art in lst.ART else art.upper())
 
     def pz(z):

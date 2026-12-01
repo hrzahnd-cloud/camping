@@ -149,7 +149,7 @@ export function RechnungPanel({ id, onGeaendert, mitAufenthaltLink = true }) {
           {(Number(r.anzahlung) > 0 || Number(r.vorauszahlung) > 0) && (
             <div className="summe"><dt>{Number(r.restbetrag) < 0 ? "Rückerstattung" : "Restbetrag"}</dt><dd>{chf(Math.abs(Number(r.restbetrag)))}</dd></div>)}
         </dl>
-        <p className="hinweis klein">Endpreise; darin MWST {chf(r.mwst_betrag_total)}. Kurtaxe und Beherbergungsabgabe ohne MWST.</p>
+        <p className="hinweis klein">Endpreise; darin MWST {chf(r.mwst_betrag_total)}. Kurtaxe ohne MWST.</p>
         {r.status === "bezahlt" && <p className="meldung ok">{Number(r.restbetrag) < 0 ? "Rückerstattung" : "Bezahlt"} am {datumVoll(r.bezahlt_am)}{r.zahlungsart ? `, ${ZAHLUNGSARTEN[r.zahlungsart]}` : Number(r.vorauszahlung) > 0 ? " (mit der Vorauszahlung)" : " (mit der Anzahlung)"}.</p>}
         {r.status === "storniert" && <p className="meldung warnung">Storniert. Die Nummer bleibt vergeben; der Aufenthalt ist wieder änderbar.</p>}
       </div>

@@ -162,7 +162,7 @@ def rechnung_pdf(daten: RechnungsDaten) -> bytes:
         c.drawRightString(rechts - 6, y, f"Im Total enthalten: MWST {satz:.1f}% auf CHF {basis:.2f} = CHF {mwst:.2f}")
         y -= 11
     if any(p.mwstsatz_prozent == 0 for p in daten.positionen):
-        c.drawRightString(rechts - 6, y, "Kurtaxe und Beherbergungsabgabe ohne MWST")
+        c.drawRightString(rechts - 6, y, "Kurtaxe ohne MWST")
         y -= 11
     abzuege = [(daten.anzahlung_text, daten.anzahlung), ("Vorauszahlung erhalten", daten.vorauszahlung)]
     abzuege = [(t, b) for t, b in abzuege if b]

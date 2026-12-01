@@ -4,7 +4,8 @@ Rechnung aus einem Aufenthalt (bei der Abreise), so mit dem Betrieb festgelegt
 
 - Positionen aus den Leistungen des Aufenthalts, je Saison und Preis eine
   Zeile (Nächte × Anzahl), Zwärgli/Spycher mit den inbegriffenen 2 Personen,
-  dazu Kurtaxe und Beherbergungsabgabe (ohne MWST).
+  dazu die Kurtaxe (ohne MWST). Die Beherbergungsabgabe übernimmt der Betrieb
+  (Dezember 2026) – sie steht nicht auf der Rechnung.
 - Die erhaltene Anzahlung wird als eigene Zeile abgezogen; offen bleibt der
   Restbetrag.
 - Vorauszahlung (Dezember 2026): Viele Gäste bezahlen schon beim Einchecken.
@@ -184,7 +185,7 @@ def erstellen(db: Session, b: Buchung, zahlungsart: str | None, heute: date | No
             position(zp.artikel_code, text, menge, preis, preis * menge, zp.mwst_prozent)
     for ab in berechnung.abzuege:
         position(ab.artikel_code, ab.bezeichnung, 1, ab.betrag, ab.betrag, ab.mwst_prozent)
-    for t in lst.taxen(db, b):
+    for t in lst.gast_taxen(db, b):
         einzel = (t.betrag / t.personennaechte).quantize(Decimal("0.01")) if t.personennaechte else Decimal("0.00")
         position(TAX_ARTIKEL[t.typ], t.bezeichnung, t.personennaechte, einzel, t.betrag, Decimal("0"))
 

@@ -204,7 +204,7 @@ def test_leistungen_checkin_verlaengern_abwesenheit_zusatzpersonen_und_taxen(cli
     assert _kurz(d) == [("auto", 1, t(0), t(5)), ("erwachsene", 2, t(0), t(5)), ("kinder", 4, t(0), t(5)),
                         ("kleinkinder", 1, t(0), t(5)), ("umweltabgabe", 1, t(0), t(5)), ("wohnwagen", 1, t(0), t(5))]
     assert [(x["bezeichnung"], x["personennaechte"], x["betrag"]) for x in d["taxen"]] == \
-        [("Kurtaxe Aeschi", 10, "35.00"), ("Beherbergungsabgabe Kanton Bern", 10, "10.00")]
+        [("Kurtaxe Aeschi", 10, "35.00")]   # Beherbergungsabgabe trägt der Betrieb (nicht im Aufenthalt)
 
     # 2 von 4 Kindern sind 2 Nächte weg (Nacht 1 und 2, zurück am Tag 3)
     kinder = next(z for z in d["zeilen"] if z["art"] == "kinder")
@@ -219,7 +219,7 @@ def test_leistungen_checkin_verlaengern_abwesenheit_zusatzpersonen_und_taxen(cli
     client.post(f"/aufenthalte/{bid}/leistungen", json={"art": "erwachsene", "anzahl": 1, "von": t(2), "bis": t(4),
                                                          "kurtaxepflichtig": False})
     d = client.post(f"/aufenthalte/{bid}/leistungen", json={"art": "zeltwiese", "von": t(2), "bis": t(4)}).json()
-    assert [(x["personennaechte"], x["betrag"]) for x in d["taxen"]] == [(12, "42.00"), (14, "14.00")]
+    assert [(x["personennaechte"], x["betrag"]) for x in d["taxen"]] == [(12, "42.00")]   # nur Kurtaxe
     assert client.post(f"/aufenthalte/{bid}/leistungen", json={"art": "strom", "von": t(3), "bis": t(7)}).status_code == 400
     assert client.post(f"/aufenthalte/{bid}/leistungen", json={"art": "hund", "von": t(0)}).status_code == 400
     d = client.post(f"/aufenthalte/{bid}/leistungen", json={"art": "wassertank", "anzahl": 2, "von": t(1)}).json()
