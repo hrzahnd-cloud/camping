@@ -47,7 +47,9 @@ function aufZeilen(eintraege) {
 
 const hashParameter = () => new URLSearchParams(window.location.hash.split("?")[1] || "");
 const istAufenthalt = (e) => e.art === "aufenthalt";
-const eintragStatus = (e) => (istAufenthalt(e) ? (e.status === "eingecheckt" ? "Eingecheckt" : "Abgereist") : statusName(e.status));
+const eintragStatus = (e) => (istAufenthalt(e)
+  ? (e.status === "eingecheckt" ? "Eingecheckt" : "Abgereist") + (e.vorausbezahlt ? " · bezahlt" : "")
+  : statusName(e.status));
 
 // Zuletzt gewählte Ansicht je Browser merken (Monat/Woche, Darstellung, Filter).
 // Nicht gemerkt: Datum (immer ab heute) und der freie Zeitraum.
@@ -370,10 +372,10 @@ function Zeitband({ daten, heute, onTag, onEintrag }) {
                 {zeile.map((e) => (
                   <button key={e.id} onClick={() => onEintrag(e)}
                     className={`zb-balken ${e.akzeptiert ? "akzeptiert" : "offen"}${istAufenthalt(e) ? " aufenthalt" : ""}`} style={spalten(e)}
-                    title={`${e.gast_name}${e.nummer ? ` (${e.nummer})` : ""}: ${datumKurz(e.von)} – ${datumKurz(e.bis)}, ${e.naechte} Nächte, ${e.erwachsene} E, ${e.kinder} K, ${eintragStatus(e)}`}>
+                    title={`${e.gast_name}${e.nummer ? ` (${e.nummer})` : ""}: ${datumKurz(e.von)} – ${datumKurz(e.bis)}, ${e.naechte} Nächte, ${e.erwachsene} E, ${e.kinder} K, ${eintragStatus(e)}${e.vorausbezahlt ? ` CHF ${e.vorausbezahlt}` : ""}`}>
                     <span className="innen">
                       <span className="name">{e.platz ? `${e.platz} · ` : ""}{e.gast_name}</span>
-                      <span className="pers">{e.erwachsene}E {e.kinder}K</span>
+                      <span className="pers">{e.erwachsene}E {e.kinder}K{e.vorausbezahlt ? <span className="bezahlt-zeichen" aria-label="bezahlt"> ✓</span> : null}</span>
                     </span>
                   </button>
                 ))}
@@ -525,6 +527,7 @@ function EintragPanel({ id, heute, zurueck, aufenthalteAktiv, onZurueck, onCheck
         {zurueckKnopf}
         <h2>{e.vorname} {e.nachname}</h2>
         <p><span className="marke-status ton-ok">{e.status === "eingecheckt" ? "Eingecheckt" : "Abgereist"}</span>
+          {Number(e.vorauszahlung) > 0 && !e.hat_rechnung && <> <span className="marke-status ton-ok">bezahlt CHF {Number(e.vorauszahlung).toFixed(2)}</span></>}
           {e.anfrage?.nummer && <span className="nummer"> Reservation {e.anfrage.nummer}</span>}</p>
         <dl className="angaben">
           <dt>Aufenthalt</dt><dd>{datumVoll(e.von)} bis {datumVoll(e.bis)}</dd>

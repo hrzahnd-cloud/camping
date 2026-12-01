@@ -122,6 +122,12 @@ der Saison bleibt die Zeile leer (mit Hinweis beim Vorbereiten).
 findet Rechnungsnummer, Gast, Reservationsnummer und Betrag («204» oder «204,50»). Entstehen im Aufenthalt bei der Abreise («Rechnung
 erstellen»): je Leistung, Saison und Preis eine Zeile, Zwärgli/Spycher mit inbegriffenen
 Personen, Kurtaxe und Beherbergungsabgabe (ohne MWST), die Anzahlung als eigene Zeile abgezogen.
+**Vorauszahlung beim Einchecken:** Im Aufenthalt unter «Zahlung» erfassen (Betrag mit dem
+aktuellen Total vorgeschlagen, Bar/TWINT/Karte, Quittung als PDF). Der Gast bleibt «Auf dem Platz»,
+der Aufenthalt bleibt änderbar; «bezahlt» erscheint in Aufenthalten, Belegung und «Heute». Die
+Rechnung bei der Abreise zieht die Vorauszahlung ab: gedeckt → sofort bezahlt, sonst Nachzahlung,
+bei zu viel bezahlt Rückerstattung (als negative Zahlung erfasst). In den Auswertungen zählt die
+Vorauszahlung am Zahlungstag.
 Bar oder TWINT gilt sofort als bezahlt, «offen» für eine spätere Überweisung; Kartenzahlung unter
 Einstellungen › Zahlungsarten einschaltbar. Nummer «JJJJ-1000» fortlaufend je Jahr. Solange eine
 gültige Rechnung besteht, ist der Aufenthalt gesperrt; Storno behält die Nummer und gibt den

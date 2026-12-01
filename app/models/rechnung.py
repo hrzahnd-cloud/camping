@@ -42,6 +42,8 @@ class Rechnung(Base, IDMixin, TimestampMixin):
     """offen | bezahlt | storniert (Nummer bleibt vergeben, Aufenthalt wieder änderbar)"""
     anzahlung: Mapped[float] = mapped_column(Numeric(10, 2), default=0, server_default="0")
     """Bereits erhaltene Anzahlung, auf der Rechnung abgezogen."""
+    vorauszahlung: Mapped[float] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    """Beim Einchecken kassiert (Zahlung mit bezug_typ «buchung»), auf der Rechnung abgezogen."""
     zahlungsart: Mapped[str | None] = mapped_column(String(30))
     """bar | twint | karte | ueberweisung – bei bezahlten Rechnungen"""
     bezahlt_am: Mapped[date | None] = mapped_column(Date)
@@ -59,8 +61,10 @@ class Rechnung(Base, IDMixin, TimestampMixin):
 
     @property
     def restbetrag(self):
+        """Noch zu bezahlen; negativ = Rückerstattung (Vorauszahlung höher als die Schlussrechnung)."""
         from decimal import Decimal
-        return Decimal(str(self.gesamtbetrag)) - Decimal(str(self.anzahlung or 0))
+        return (Decimal(str(self.gesamtbetrag)) - Decimal(str(self.anzahlung or 0))
+                - Decimal(str(self.vorauszahlung or 0)))
 
 
 class Rechnungsposition(Base, IDMixin, TimestampMixin):

@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +26,7 @@ from app.models.reservation import Reservationsanfrage
 from app.schemas.reservation import StellplatzTyp
 from app.services import leistungen as lst
 from app.services import preise as pr
+from app.services import rechnung_aufenthalt as ra
 
 router = APIRouter(prefix="/aufenthalte", tags=["Aufenthalte"])
 
@@ -58,6 +59,13 @@ class CheckIn(BaseModel):
     bemerkung: str | None = None
 
 
+class VorauszahlungZeile(BaseModel):
+    id: uuid.UUID
+    betrag: str
+    zahlungsart: str
+    datum: date | None
+
+
 class AufenthaltDetail(BaseModel):
     buchung_id: uuid.UUID
     reservationsanfrage_id: uuid.UUID | None
@@ -86,6 +94,17 @@ class AufenthaltDetail(BaseModel):
     rechnung_id: uuid.UUID | None = None
     rechnung_nummer: str | None = None
     rechnung_status: str | None = None
+    anzahlung: str = "0.00"
+    """Anzahlung zur Reservation (wird auf der Rechnung abgezogen)."""
+    vorauszahlung: str = "0.00"
+    """Summe der Vorauszahlungen beim/nach dem Einchecken."""
+    vorauszahlungen: list[VorauszahlungZeile] = []
+
+
+class VorauszahlungEingabe(BaseModel):
+    betrag: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    zahlungsart: str
+    datum: date | None = None
 
 
 def _detail(b: Buchung, db: Session | None = None) -> AufenthaltDetail:
@@ -100,7 +119,20 @@ def _detail(b: Buchung, db: Session | None = None) -> AufenthaltDetail:
         reservationsnummer=anfrage.nummer if anfrage else None,
         rechnung_id=b.rechnung.id if b.rechnung else None, rechnung_nummer=b.rechnung.nummer if b.rechnung else None,
         rechnung_status=b.rechnung.status if b.rechnung else None,
+        **(_zahlungen(b, db) if db is not None else {}),
     )
+
+
+def _geld(x) -> str:
+    return str(Decimal(str(x or 0)).quantize(Decimal("0.01")))
+
+
+def _zahlungen(b: Buchung, db: Session) -> dict:
+    vz = ra.vorauszahlungen(db, b)
+    return {"anzahlung": _geld(ra.anzahlung_der_buchung(db, b)),
+            "vorauszahlung": _geld(sum((Decimal(str(z.betrag)) for z in vz), Decimal("0"))),
+            "vorauszahlungen": [VorauszahlungZeile(id=z.id, betrag=_geld(z.betrag), zahlungsart=z.zahlungsart,
+                                                   datum=z.eingegangen_am.date() if z.eingegangen_am else None) for z in vz]}
 
 
 def _buchung(db: Session, buchung_id: uuid.UUID) -> Buchung:
@@ -277,6 +309,8 @@ def loeschen(buchung_id: uuid.UUID, db: Session = Depends(get_db)):
     b = _buchung(db, buchung_id)
     if b.rechnungen:
         raise HTTPException(400, "Zu diesem Aufenthalt gibt es eine Rechnung (auch stornierte bleiben erhalten) – nicht löschbar")
+    if ra.vorauszahlungen(db, b):
+        raise HTTPException(400, "Zu diesem Aufenthalt ist eine Vorauszahlung erfasst – zuerst die Vorauszahlung entfernen")
     if b.reservationsanfrage_id:
         anfrage = db.get(Reservationsanfrage, b.reservationsanfrage_id)
         if anfrage and anfrage.status == "angereist":
@@ -294,6 +328,43 @@ def loeschen(buchung_id: uuid.UUID, db: Session = Depends(get_db)):
             db.delete(gast)
     db.commit()
 
+
+
+# --- Vorauszahlung beim Einchecken --------------------------------------------------
+
+@router.post("/{buchung_id}/vorauszahlungen", response_model=AufenthaltDetail, status_code=201)
+def vorauszahlung_erfassen(buchung_id: uuid.UUID, daten: VorauszahlungEingabe, db: Session = Depends(get_db)):
+    """Gast bezahlt schon beim Einchecken; er bleibt auf dem Platz, die Rechnung bei der Abreise zieht es ab."""
+    b = _buchung(db, buchung_id)
+    try:
+        ra.vorauszahlung_erfassen(db, b, daten.betrag, daten.zahlungsart, daten.datum)
+    except ra.RechnungFehler as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc))
+    db.refresh(b)
+    return _detail(b, db)
+
+
+@router.delete("/{buchung_id}/vorauszahlungen/{zahlung_id}", response_model=AufenthaltDetail)
+def vorauszahlung_entfernen(buchung_id: uuid.UUID, zahlung_id: uuid.UUID, db: Session = Depends(get_db)):
+    b = _buchung(db, buchung_id)
+    try:
+        ra.vorauszahlung_entfernen(db, b, zahlung_id)
+    except ra.RechnungFehler as exc:
+        raise HTTPException(400, str(exc))
+    db.refresh(b)
+    return _detail(b, db)
+
+
+@router.get("/{buchung_id}/vorauszahlungen/{zahlung_id}/quittung")
+def vorauszahlung_quittung(buchung_id: uuid.UUID, zahlung_id: uuid.UUID, db: Session = Depends(get_db)):
+    from app.services.quittung import quittung_pdf
+    b = _buchung(db, buchung_id)
+    z = next((x for x in ra.vorauszahlungen(db, b) if x.id == zahlung_id), None)
+    if z is None:
+        raise HTTPException(404, "Vorauszahlung nicht gefunden")
+    return Response(quittung_pdf(db, b, z), media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="Quittung.pdf"'})
 
 
 # --- Leistungen ------------------------------------------------------------------

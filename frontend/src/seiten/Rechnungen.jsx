@@ -49,7 +49,7 @@ export default function Rechnungen() {
   // Beim Suchen ins erste Register mit Treffern wechseln, falls das aktuelle leer ist
   const ersterTreffer = begriff && !anzahl[register] ? REGISTER.find((r) => anzahl[r.code])?.code : null;
   useEffect(() => { if (ersterTreffer) setRegister(ersterTreffer); }, [ersterTreffer]);
-  const summeOffen = (liste || []).filter((x) => x.status === "offen").reduce((s, x) => s + Number(x.restbetrag), 0);
+  const summeOffen = (liste || []).filter((x) => x.status === "offen" && Number(x.restbetrag) > 0).reduce((s, x) => s + Number(x.restbetrag), 0);
 
   return (
     <div className="seite">
@@ -79,7 +79,7 @@ export default function Rechnungen() {
         <div className="tabelle-rahmen">
           <table className="rechnungsliste">
             <thead><tr><th>Nummer</th><th>Datum</th><th>Gast</th><th>Aufenthalt</th><th className="zahl">Total</th>
-              <th className="zahl">{register === "offen" ? "Offen" : "Anzahlung"}</th><th>Zahlung</th></tr></thead>
+              <th className="zahl">{register === "offen" ? "Offen" : "Vorausbezahlt"}</th><th>Zahlung</th></tr></thead>
             <tbody>
               {sichtbar.map((r) => (
                 <tr key={r.id} onClick={() => setOffen(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setOffen(r.id); }}>
@@ -88,8 +88,10 @@ export default function Rechnungen() {
                   <td><strong>{r.gast_name}</strong></td>
                   <td className="leise">{datumKurz(r.von)} – {datumKurz(r.bis)}</td>
                   <td className="zahl">{chf(r.gesamtbetrag)}</td>
-                  <td className="zahl">{register === "offen" ? <strong>{chf(r.restbetrag)}</strong> : Number(r.anzahlung) ? chf(r.anzahlung) : "–"}</td>
-                  <td>{r.status === "bezahlt" ? `${ZAHLUNGSARTEN[r.zahlungsart] ?? "mit Anzahlung"}, ${datumKurz(r.bezahlt_am)}` : <span className={`marke-status ton-${STATUS_TON[r.status]}`}>{STATUS_NAME[r.status]}</span>}</td>
+                  <td className="zahl">{register === "offen"
+                    ? (Number(r.restbetrag) < 0 ? <span title="Rückerstattung an den Gast">Rückerst. {chf(-Number(r.restbetrag))}</span> : <strong>{chf(r.restbetrag)}</strong>)
+                    : Number(r.anzahlung) + Number(r.vorauszahlung) ? chf(Number(r.anzahlung) + Number(r.vorauszahlung)) : "–"}</td>
+                  <td>{r.status === "bezahlt" ? `${Number(r.restbetrag) < 0 ? "Rückerst. " : ""}${ZAHLUNGSARTEN[r.zahlungsart] ?? (Number(r.vorauszahlung) > 0 ? "mit Vorauszahlung" : "mit Anzahlung")}, ${datumKurz(r.bezahlt_am)}` : <span className={`marke-status ton-${STATUS_TON[r.status]}`}>{STATUS_NAME[r.status]}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -143,10 +145,12 @@ export function RechnungPanel({ id, onGeaendert, mitAufenthaltLink = true }) {
         <dl>
           <div className="summe"><dt>Total</dt><dd>{chf(r.gesamtbetrag)}</dd></div>
           {Number(r.anzahlung) > 0 && <div><dt>Anzahlung erhalten</dt><dd>– {chf(r.anzahlung)}</dd></div>}
-          {Number(r.anzahlung) > 0 && <div className="summe"><dt>Restbetrag</dt><dd>{chf(r.restbetrag)}</dd></div>}
+          {Number(r.vorauszahlung) > 0 && <div><dt>Vorauszahlung erhalten</dt><dd>– {chf(r.vorauszahlung)}</dd></div>}
+          {(Number(r.anzahlung) > 0 || Number(r.vorauszahlung) > 0) && (
+            <div className="summe"><dt>{Number(r.restbetrag) < 0 ? "Rückerstattung" : "Restbetrag"}</dt><dd>{chf(Math.abs(Number(r.restbetrag)))}</dd></div>)}
         </dl>
         <p className="hinweis klein">Endpreise; darin MWST {chf(r.mwst_betrag_total)}. Kurtaxe und Beherbergungsabgabe ohne MWST.</p>
-        {r.status === "bezahlt" && <p className="meldung ok">Bezahlt am {datumVoll(r.bezahlt_am)}{r.zahlungsart ? `, ${ZAHLUNGSARTEN[r.zahlungsart]}` : " (mit der Anzahlung)"}.</p>}
+        {r.status === "bezahlt" && <p className="meldung ok">{Number(r.restbetrag) < 0 ? "Rückerstattung" : "Bezahlt"} am {datumVoll(r.bezahlt_am)}{r.zahlungsart ? `, ${ZAHLUNGSARTEN[r.zahlungsart]}` : Number(r.vorauszahlung) > 0 ? " (mit der Vorauszahlung)" : " (mit der Anzahlung)"}.</p>}
         {r.status === "storniert" && <p className="meldung warnung">Storniert. Die Nummer bleibt vergeben; der Aufenthalt ist wieder änderbar.</p>}
       </div>
       {fehler && <p className="meldung fehler" role="alert">{fehler}</p>}
@@ -154,7 +158,8 @@ export function RechnungPanel({ id, onGeaendert, mitAufenthaltLink = true }) {
         <a className="knopf neben" href={`/rechnungen/${r.id}/pdf`} target="_blank" rel="noreferrer"><FileText size={18} aria-hidden="true" />PDF öffnen</a>
         {mitAufenthaltLink && <a className="knopf leise" href={`#/aufenthalte?id=${r.buchung_id}`}>Zum Aufenthalt</a>}
       </div>
-      {r.status === "offen" && <ZahlungErfassen laeuft={laeuft} betrag={r.restbetrag}
+      {r.status === "offen" && <ZahlungErfassen laeuft={laeuft} betrag={Math.abs(Number(r.restbetrag))}
+        titel={Number(r.restbetrag) < 0 ? "Rückerstattung erfassen" : "Zahlung erfassen"}
         onBezahlt={(w) => ausfuehren(() => api.post(`/rechnungen/${r.id}/bezahlt`, w))} />}
       {r.status !== "storniert" && (
         <Bestaetigung offen={storno} onOeffnen={() => setStorno(true)} onAbbrechen={() => setStorno(false)} knopf="Rechnung stornieren"
@@ -165,7 +170,8 @@ export function RechnungPanel({ id, onGeaendert, mitAufenthaltLink = true }) {
   );
 }
 
-export function ZahlungErfassen({ betrag, laeuft, onBezahlt, titel = "Zahlung erfassen", mitOffen = false, onOffen }) {
+export function ZahlungErfassen({ betrag, laeuft, onBezahlt, titel = "Zahlung erfassen", mitOffen = false, onOffen,
+  offenText = "Offen – Gast überweist" }) {
   const [arten, setArten] = useState(["bar", "twint"]);
   const [datum, setDatum] = useState(heuteIso());
   useEffect(() => { api.get("/rechnungen/einstellungen").then((e) => setArten(e.zahlungsarten)).catch(() => {}); }, []);
@@ -179,7 +185,7 @@ export function ZahlungErfassen({ betrag, laeuft, onBezahlt, titel = "Zahlung er
         {!mitOffen && arten.includes("ueberweisung") && (
           <button className="knopf neben" disabled={laeuft} onClick={() => onBezahlt({ zahlungsart: "ueberweisung", datum })}>Überweisung eingegangen</button>
         )}
-        {mitOffen && <button className="knopf neben" disabled={laeuft} onClick={onOffen}>Offen – Gast überweist</button>}
+        {mitOffen && <button className="knopf neben" disabled={laeuft} onClick={onOffen}>{offenText}</button>}
         {!mitOffen && <label className="kompakt">am<input type="date" value={datum} max={heuteIso()} onChange={(e) => setDatum(e.target.value)} /></label>}
       </div>
     </section>

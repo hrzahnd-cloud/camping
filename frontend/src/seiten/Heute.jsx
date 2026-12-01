@@ -168,7 +168,8 @@ function AbreiseListe({ eintraege, mitAufenthalt }) {
             <li key={b.buchung_id}>
               <a href={mitAufenthalt ? `#/aufenthalte?id=${b.buchung_id}` : `#/belegung?tag=${b.von}&eintrag=${b.buchung_id}`}>
                 <span className="zeile1"><strong>{b.vorname} {b.nachname}</strong>
-                  <span className={`marke-status ton-${weg ? "aus" : "offen"}`}>{weg ? "Abgereist" : "Noch auf dem Platz"}</span></span>
+                  <span className={`marke-status ton-${weg ? "aus" : "offen"}`}>{weg ? "Abgereist" : "Noch auf dem Platz"}</span>
+                  {Number(b.vorauszahlung) > 0 && !b.hat_rechnung && <span className="marke-status ton-ok">bezahlt</span>}</span>
                 <span className="zeile2">
                   <TypMarke code={b.stellplatz_typ} />
                   {b.platz && <span>Platz {b.platz}</span>}
