@@ -6,7 +6,9 @@ Auswertungen (Modul «Auswertungen»), so mit dem Betrieb festgelegt (November 2
    und Schlusszahlungen. Eine Zahlung zu einer abgerechneten Reservation wird
    im Verhältnis des Rechnungstotals aufgeteilt (MWST-pflichtiger Umsatz je
    Satz, durchlaufende Taxen). Anzahlungen ohne Rechnung (noch nicht
-   abgereist, nicht erschienen) gelten vorläufig ganz als Beherbergung.
+   abgereist, nicht erschienen) gelten vorläufig ganz als Beherbergung –
+   ebenso Vorauszahlungen beim Einchecken, bis die Rechnung erstellt ist.
+   Rückerstattungen (negativ) mindern die Einnahmen am Tag der Auszahlung.
 2. Übernachtungen pro Monat nach Nacht (Kontrolle zu Feratel): Personennächte
    Erwachsene/Kinder/Kleinkinder, Kurtaxe nur Pflichtige, Beherbergungsabgabe,
    Stellplatz-Nächte je Typ, Ankünfte.
@@ -72,7 +74,14 @@ def zahlungen_im_jahr(db: Session, jahr: int) -> list[dict]:
         rechnung, art, gast, ref = None, "anzahlung", "", z.referenz
         if z.bezug_typ == "rechnung":
             rechnung = db.get(Rechnung, z.bezug_id)
-            art = "schlusszahlung"
+            art = "schlusszahlung" if betrag >= 0 else "rueckerstattung"
+        elif z.bezug_typ == "buchung":  # Vorauszahlung beim Einchecken
+            b = db.get(Buchung, z.bezug_id)
+            rechnung = b.rechnung if b else None
+            art = "vorauszahlung"
+            gast = f"{b.hauptgast.vorname} {b.hauptgast.nachname}" if b and b.hauptgast else ""
+            anfrage = db.get(Reservationsanfrage, b.reservationsanfrage_id) if b and b.reservationsanfrage_id else None
+            ref = anfrage.nummer if anfrage else "Vorauszahlung"
         else:
             rechnung = _rechnung_zur_anfrage(db, z.bezug_id)
             anfrage = db.get(Reservationsanfrage, z.bezug_id)
@@ -214,12 +223,13 @@ def saison(db: Session, jahr: int) -> dict:
                 taxen[p.artikel.bezeichnung] += betrag
     total = sum((Decimal(str(r.gesamtbetrag)) for r in gueltig), NULL)
     anzahlungen = sum((Decimal(str(r.anzahlung or 0)) for r in gueltig), NULL)
+    vorauszahlungen = sum((Decimal(str(r.vorauszahlung or 0)) for r in gueltig), NULL)
     ein = einnahmen(db, jahr)
     ohne_rechnung = [z for z in zahlungen_im_jahr(db, jahr) if z["vorlaeufig"]]
     return {
         "jahr": jahr,
         "rechnungen": {"anzahl": len(gueltig), "storniert": len(rechnungen) - len(gueltig), "total": _r(total),
-                       "anzahlungen": _r(anzahlungen), "von": gueltig[0].nummer if gueltig else None,
+                       "anzahlungen": _r(anzahlungen), "vorauszahlungen": _r(vorauszahlungen), "von": gueltig[0].nummer if gueltig else None,
                        "bis": gueltig[-1].nummer if gueltig else None},
         "leistungen": [{"bezeichnung": k, "menge": zahl_text(v["menge"]), "betrag": _r(v["betrag"]), "satz": zahl_text(v["satz"])}
                        for k, v in sorted(leistungen.items(), key=lambda x: -x[1]["betrag"])],

@@ -109,7 +109,7 @@ function Einnahmen({ d, vergleich }) {
     <section className="karte auswertung-karte">
       <p className="hinweis">Nach <strong>Zahlungseingang</strong> (vereinnahmtes Entgelt): Anzahlungen und Schlusszahlungen im Monat, in dem das Geld
         eingegangen ist. Eine Zahlung wird im Verhältnis ihres Rechnungstotals aufgeteilt in MWST-pflichtigen Umsatz und durchlaufende Taxen.
-        «Vorläufig» sind Anzahlungen ohne Rechnung (noch nicht abgereist oder nicht erschienen), ganz als Beherbergung gerechnet.</p>
+        «Vorläufig» sind Anzahlungen und Vorauszahlungen ohne Rechnung (noch nicht abgereist oder nicht erschienen), ganz als Beherbergung gerechnet.</p>
       {zeilen.length === 0 ? <p className="leer">Keine Zahlungseingänge {a.jahr}{vergleich ? ` oder ${vergleich}` : ""}.</p> : (
         <div className="tabelle-rahmen">
           <table className="auswertung">
@@ -248,7 +248,7 @@ function Saison({ s }) {
               </tbody></table>
               {s.anzahlungen_ohne_rechnung.length > 0 && (
                 <details className="je-nacht">
-                  <summary>{s.anzahlungen_ohne_rechnung.length} Anzahlungen ohne Rechnung · CHF {zahl(s.anzahlungen_ohne_rechnung.reduce((x, a) => x + Number(a.betrag), 0))}</summary>
+                  <summary>{s.anzahlungen_ohne_rechnung.length} Anzahlungen/Vorauszahlungen ohne Rechnung · CHF {zahl(s.anzahlungen_ohne_rechnung.reduce((x, a) => x + Number(a.betrag), 0))}</summary>
                   <table className="auswertung klein"><tbody>
                     {s.anzahlungen_ohne_rechnung.map((a, i) => <tr key={i}><th scope="row">{datumVoll(a.datum)} · {a.gast}{a.reservation ? ` (${a.reservation})` : ""}</th><td className="zahl">{zahl(a.betrag)}</td></tr>)}
                   </tbody></table>

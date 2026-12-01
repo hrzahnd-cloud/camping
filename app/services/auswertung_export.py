@@ -49,7 +49,8 @@ def excel(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "
         ["Rechnungen", r["anzahl"], f"Nr. {r['von']} – {r['bis']}" if r["von"] else ""],
         ["davon storniert (nicht gezählt)", r["storniert"]],
         ["Total Rechnungen (inkl. MWST und Taxen)", _f(r["total"])],
-        ["darin verrechnete Anzahlungen", _f(r["anzahlungen"])], [],
+        ["darin verrechnete Anzahlungen", _f(r["anzahlungen"])],
+        ["darin verrechnete Vorauszahlungen (beim Einchecken)", _f(r["vorauszahlungen"])], [],
         ["MWST auf den Rechnungstotalen", "Brutto", "MWST", "Netto"],
         *[[f"{m['satz']} %", _f(m["brutto"]), _f(m["mwst"]), _f(m["netto"])] for m in saison["mwst_auf_rechnungen"]], [],
         ["Taxen (durchlaufend, ohne MWST)", "Betrag"],
@@ -61,7 +62,7 @@ def excel(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "
         ["davon Taxen", _f(saison["einnahmen"]["taxen"])],
         ["davon MWST-pflichtiger Umsatz", _f(saison["einnahmen"]["umsatz_mwst_pflichtig"])],
         ["darin MWST", _f(saison["einnahmen"]["mwst"])],
-        ["davon Anzahlungen ohne Rechnung (vorläufig Beherbergung)", _f(saison["einnahmen"]["vorlaeufig"])],
+        ["davon Anzahlungen/Vorauszahlungen ohne Rechnung (vorläufig Beherbergung)", _f(saison["einnahmen"]["vorlaeufig"])],
     ]
     for z in zeilen:
         ws.append(z)
@@ -166,6 +167,7 @@ def pdf(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "")
     zeile(["davon storniert (nicht gezählt)", r["storniert"]], [rand, rechts])
     zeile(["Total Rechnungen inkl. MWST und Taxen", r["total"]], [rand, rechts], True)
     zeile(["darin verrechnete Anzahlungen", r["anzahlungen"]], [rand, rechts])
+    zeile(["darin verrechnete Vorauszahlungen", r["vorauszahlungen"]], [rand, rechts])
 
     titel("MWST auf den Rechnungstotalen")
     sp = [rand, rand + 300, rand + 390, rechts]
@@ -190,7 +192,7 @@ def pdf(saison: dict, einnahmen: dict, uebernachtungen: dict, betrieb: str = "")
         zeile([f"  davon {k}", v], [rand, sp[1]])
     c.setFont("Helvetica", 7.5)
     c.setFillColor(leise)
-    c.drawString(rand, y - 2, "«vorläufig»: Anzahlungen ohne Rechnung (noch nicht abgereist oder nicht erschienen), ganz als Beherbergung gerechnet.")
+    c.drawString(rand, y - 2, "«vorläufig»: Anzahlungen/Vorauszahlungen ohne Rechnung (noch nicht abgereist o. nicht erschienen), ganz als Beherbergung.")
     y -= 14
 
     titel("Übernachtungen und Taxen pro Monat (nach Nacht, Kontrolle zu Feratel)")

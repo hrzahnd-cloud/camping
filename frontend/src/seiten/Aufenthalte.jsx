@@ -2,7 +2,7 @@
 // Details je Aufenthalt: Gast, Zeitraum (ganz verlängern/verkürzen) und Leistungen
 // mit eigenem Zeitraum (Abwesenheiten, Personen mit Zusatzzelt, Strom …) samt Taxen.
 // Reservationen und Belegung funktionieren auch ohne dieses Modul.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { LogIn, Plus, Search } from "lucide-react";
 import { api } from "../api.js";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../format.js";
 import { TypMarke, typStil } from "../typen.jsx";
 import { ANDERES, Bestaetigung, CheckIn, LAENDER, Schublade } from "./Belegung.jsx";
-import { RechnungPanel, ZahlungErfassen } from "./Rechnungen.jsx";
+import { RechnungPanel, ZAHLUNGSARTEN, ZahlungErfassen } from "./Rechnungen.jsx";
 
 const REGISTER = [
   { code: "platz", name: "Auf dem Platz" },
@@ -186,6 +186,7 @@ function AufenthaltListe({ liste, heute, onOeffnen, leer = "Keine Einträge." })
               </span>
               <span className="rechts">
                 {hinweis && <span className={`marke-status ton-${hinweis[0] === "ziegel" ? "warnung" : "offen"}`}>{hinweis[1]}</span>}
+                {Number(a.vorauszahlung) > 0 && !a.hat_rechnung && <span className="marke-status ton-ok" title="Vorauszahlung beim Einchecken">bezahlt {Number(a.vorauszahlung).toFixed(2)}</span>}
                 {a.reservationsnummer && <span className="nummer">{a.reservationsnummer}</span>}
                 {a.nationalitaet && <span className="land" title={LAENDER[a.nationalitaet] ?? a.nationalitaet}>{a.nationalitaet}</span>}
               </span>
@@ -360,6 +361,12 @@ function AufenthaltPanel({ id, heute, preiseAktiv, rechnungenAktiv, onGeaendert,
         )}
       </section>
 
+      {/* Vorauszahlung (Gast bezahlt beim Einchecken, bleibt auf dem Platz) */}
+      {rechnungenAktiv && !auf.hat_rechnung && (
+        <VorauszahlungAbschnitt auf={auf} total={preiseAktiv && !leist.preise.fehlende_preise ? leist.preise.total_mit_taxen : null}
+          laeuft={laeuft} ausfuehren={(fn) => ausfuehren(fn)} />
+      )}
+
       {/* Abreise */}
       {!gesperrt && auf.status === "eingecheckt" && (
         <div className="aktionen">
@@ -367,7 +374,7 @@ function AufenthaltPanel({ id, heute, preiseAktiv, rechnungenAktiv, onGeaendert,
           <button className="knopf haupt" disabled={laeuft} onClick={() => ausfuehren(() => api.post(`/aufenthalte/${id}/abreise`, { datum: abreise }))}>Abreise erfassen</button>
         </div>
       )}
-      {rechnungenAktiv && <RechnungAbschnitt auf={auf} laeuft={laeuft} fehlendePreise={leist.preise.fehlende_preise}
+      {rechnungenAktiv && <RechnungAbschnitt auf={auf} fehlendePreise={leist.preise.fehlende_preise}
         total={leist.preise.total_mit_taxen} onErstellt={() => { laden(); onGeaendert(); }} />}
       {!gesperrt && auf.status === "ausgecheckt" && (
         <div className="aktionen">
@@ -686,6 +693,8 @@ function RechnungAbschnitt({ auf, fehlendePreise, total, onErstellt }) {
     try { await api.post(`/rechnungen/aus-aufenthalt/${auf.buchung_id}`, { zahlungsart }); setZeigen(true); onErstellt(); }
     catch (e) { setFehler(e.message); } finally { setLaeuft(false); }
   };
+  const abzug = [Number(auf.anzahlung) > 0 && "Anzahlung", Number(auf.vorauszahlung) > 0 && "Vorauszahlung"].filter(Boolean);
+  const rest = Number(total) - Number(auf.anzahlung) - Number(auf.vorauszahlung);
   if (auf.rechnung_id) {
     return (
       <section className="panel-abschnitt rechnung-abschnitt">
@@ -703,19 +712,88 @@ function RechnungAbschnitt({ auf, fehlendePreise, total, onErstellt }) {
   return (
     <section className="panel-abschnitt rechnung-abschnitt">
       <h3>Rechnung</h3>
-      {auf.status === "eingecheckt" && <p className="hinweis">Die Rechnung entsteht bei der Abreise: zuerst unten «Abreise erfassen».</p>}
+      {auf.status === "eingecheckt" && <p className="hinweis">Die Rechnung entsteht bei der Abreise: zuerst «Abreise erfassen».
+        {Number(auf.vorauszahlung) > 0 ? " Die Vorauszahlung wird darauf abgezogen." : ""}</p>}
       {auf.status === "ausgecheckt" && fehlendePreise && (
         <p className="meldung warnung">Für einzelne Leistungen fehlt ein Preis – bitte unter «Artikel &amp; Preise» ergänzen oder die Leistung anpassen.</p>
       )}
       {auf.status === "ausgecheckt" && !fehlendePreise && (
         <>
-          <p className="hinweis">Leistungen und Taxen{auf.reservationsnummer ? ", abzüglich Anzahlung" : ""}. Bei Bar oder TWINT gilt die
-            Rechnung sofort als bezahlt. Danach ist der Aufenthalt gesperrt.</p>
-          <ZahlungErfassen titel={`Rechnung erstellen (Total ${Number(total).toFixed(2)})`} laeuft={laeuft} mitOffen
-            onBezahlt={(w) => erstellen(w.zahlungsart)} onOffen={() => erstellen(null)} />
+          <p className="hinweis">Leistungen und Taxen{abzug.length ? `, abzüglich ${abzug.join(" und ")}` : ""}. Danach ist der Aufenthalt gesperrt.</p>
+          {Math.abs(rest) < 0.005 ? (
+            <div className="aktionen">
+              <button className="knopf haupt" disabled={laeuft} onClick={() => erstellen(null)}>Rechnung erstellen – bereits bezahlt</button>
+            </div>
+          ) : rest < 0 ? (
+            <ZahlungErfassen titel={`Rechnung erstellen – Rückerstattung ${chf(-rest)} (Total ${Number(total).toFixed(2)})`} laeuft={laeuft}
+              mitOffen offenText="Rückerstattung später" onBezahlt={(w) => erstellen(w.zahlungsart)} onOffen={() => erstellen(null)} />
+          ) : (
+            <ZahlungErfassen titel={`Rechnung erstellen (${abzug.length ? `noch offen ${rest.toFixed(2)}, ` : ""}Total ${Number(total).toFixed(2)})`}
+              laeuft={laeuft} mitOffen onBezahlt={(w) => erstellen(w.zahlungsart)} onOffen={() => erstellen(null)} />
+          )}
         </>
       )}
       {fehler && <p className="meldung fehler" role="alert">{fehler}</p>}
+    </section>
+  );
+}
+
+function VorauszahlungAbschnitt({ auf, total, laeuft, ausfuehren }) {
+  const bezahlt = Number(auf.anzahlung) + Number(auf.vorauszahlung);
+  const offen = total === null ? null : Number(total) - bezahlt;
+  const [form, setForm] = useState(false);
+  const [betrag, setBetrag] = useState("");
+  const [arten, setArten] = useState(["bar", "twint"]);
+  const [datum, setDatum] = useState(heuteIso());
+  useEffect(() => { api.get("/rechnungen/einstellungen").then((e) => setArten(e.zahlungsarten)).catch(() => {}); }, []);
+  const oeffnen = () => { setBetrag(offen !== null && offen > 0 ? offen.toFixed(2) : ""); setDatum(heuteIso()); setForm(true); };
+  const zahl = Number(String(betrag).replace(",", "."));
+  const erfassen = async (zahlungsart) => {
+    if (await ausfuehren(() => api.post(`/aufenthalte/${auf.buchung_id}/vorauszahlungen`, { betrag: zahl.toFixed(2), zahlungsart, datum }))) setForm(false);
+  };
+  return (
+    <section className="panel-abschnitt">
+      <div className="abschnitt-kopf">
+        <h3>Zahlung</h3>
+        {!form && <button className="link" onClick={oeffnen}>Vorauszahlung erfassen</button>}
+      </div>
+      <dl className="angaben">
+        {Number(auf.anzahlung) > 0 && <><dt>Anzahlung</dt><dd>{chf(auf.anzahlung)} (zur Reservation)</dd></>}
+        {auf.vorauszahlungen.map((v) => (
+          <Fragment key={v.id}>
+            <dt>Vorauszahlung</dt>
+            <dd>
+              <strong>{chf(v.betrag)}</strong> · {ZAHLUNGSARTEN[v.zahlungsart] ?? v.zahlungsart} · {v.datum ? datumVoll(v.datum) : "–"}
+              {" · "}<a className="link" href={`/aufenthalte/${auf.buchung_id}/vorauszahlungen/${v.id}/quittung`} target="_blank" rel="noreferrer">Quittung</a>
+              {" · "}<button className="link" disabled={laeuft} onClick={() => ausfuehren(() => api.delete(`/aufenthalte/${auf.buchung_id}/vorauszahlungen/${v.id}`))}>entfernen</button>
+            </dd>
+          </Fragment>
+        ))}
+        {offen !== null && bezahlt > 0 && (
+          <>
+            <dt>Stand jetzt</dt>
+            <dd>{Math.abs(offen) < 0.005 ? <span className="marke-status ton-ok">vollständig bezahlt</span>
+              : offen > 0 ? <>noch offen <strong>{chf(offen)}</strong> (Total {chf(total)})</>
+                : <>zu viel bezahlt <strong>{chf(-offen)}</strong> – Rückerstattung bei der Abreise</>}</dd>
+          </>
+        )}
+        {bezahlt === 0 && !form && <><dt>Bezahlt</dt><dd className="leise">noch nichts – Abrechnung bei der Abreise oder Vorauszahlung beim Einchecken</dd></>}
+      </dl>
+      {form && (
+        <div className="zahlung-erfassen">
+          <p className="hinweis">Der Gast bleibt auf dem Platz. Ändert sich noch etwas (verlängern, Strom …), rechnet die Rechnung bei der Abreise die Differenz aus.</p>
+          <div className="aktionen">
+            <label className="kompakt">Betrag CHF<input inputMode="decimal" value={betrag} onChange={(e) => setBetrag(e.target.value.replace(/[^0-9.,]/g, ""))} /></label>
+            <label className="kompakt">am<input type="date" value={datum} max={heuteIso()} onChange={(e) => setDatum(e.target.value)} /></label>
+          </div>
+          <div className="aktionen">
+            {arten.filter((a) => a !== "ueberweisung").map((a) => (
+              <button key={a} className="knopf haupt" disabled={laeuft || !(zahl > 0)} onClick={() => erfassen(a)}>{ZAHLUNGSARTEN[a]}</button>
+            ))}
+            <button className="knopf leise" onClick={() => setForm(false)}>Abbrechen</button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -123,13 +123,14 @@ class Zahlungsanbieterkonfiguration(Base, IDMixin, TimestampMixin):
 
 class Zahlung(Base, IDMixin, TimestampMixin):
     """
-    Zahlungseingang/-versuch zu einer Reservationsanfrage (Anzahlung)
-    ODER einer Rechnung (Schlusszahlung) – siehe Konzept Abschnitt 12.2.
+    Zahlungseingang/-versuch zu einer Reservationsanfrage (Anzahlung),
+    einer Buchung (Vorauszahlung beim Einchecken) ODER einer Rechnung
+    (Schlusszahlung; negativ = Rückerstattung) – siehe Konzept Abschnitt 12.2.
     """
     __tablename__ = "zahlung"
 
     bezug_typ: Mapped[str] = mapped_column(String(30))
-    """reservationsanfrage | rechnung"""
+    """reservationsanfrage | buchung | rechnung"""
     bezug_id: Mapped[uuid.UUID] = mapped_column(GUID())
     """Verweist je nach bezug_typ auf Reservationsanfrage.id oder Rechnung.id
     (kein DB-Fremdschlüssel möglich, da polymorph – siehe Moduldocstring)."""

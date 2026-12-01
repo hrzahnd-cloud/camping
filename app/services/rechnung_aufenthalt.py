@@ -7,6 +7,12 @@ Rechnung aus einem Aufenthalt (bei der Abreise), so mit dem Betrieb festgelegt
   dazu Kurtaxe und Beherbergungsabgabe (ohne MWST).
 - Die erhaltene Anzahlung wird als eigene Zeile abgezogen; offen bleibt der
   Restbetrag.
+- Vorauszahlung (Dezember 2026): Viele Gäste bezahlen schon beim Einchecken.
+  Die Zahlung wird beim Aufenthalt erfasst (Zahlung mit bezug_typ «buchung»),
+  der Gast bleibt eingecheckt und der Aufenthalt änderbar. Die Rechnung bei
+  der Abreise zieht sie ab; ist sie gedeckt, gilt die Rechnung sofort als
+  bezahlt. Ist die Vorauszahlung höher (frühere Abreise), ergibt sich eine
+  Rückerstattung (negative Zahlung zur Rechnung).
 - Bezahlt wird meist bar oder mit TWINT direkt bei der Abreise; Kartenzahlung
   ist vorbereitet und unter Einstellungen einschaltbar. Ohne Zahlungsart
   bleibt die Rechnung offen.
@@ -68,6 +74,54 @@ def anzahlung_der_buchung(db: Session, b: Buchung) -> Decimal:
         Zahlung.bezug_typ == "reservationsanfrage", Zahlung.bezug_id == b.reservationsanfrage_id,
         Zahlung.status == "eingegangen")).scalars()
     return sum((Decimal(str(z.betrag)) for z in zahlungen), Decimal("0.00"))
+
+
+BEZUG_VORAUSZAHLUNG = "buchung"
+
+
+def _zeitpunkt(tag: date) -> datetime:
+    return datetime.combine(tag, datetime.min.time(), tzinfo=timezone.utc)
+
+
+def vorauszahlungen(db: Session, b: Buchung) -> list[Zahlung]:
+    return list(db.execute(select(Zahlung).where(
+        Zahlung.bezug_typ == BEZUG_VORAUSZAHLUNG, Zahlung.bezug_id == b.id, Zahlung.status == "eingegangen")
+        .order_by(Zahlung.eingegangen_am, Zahlung.erstellt_am)).scalars())
+
+
+def vorauszahlung_der_buchung(db: Session, b: Buchung) -> Decimal:
+    return sum((Decimal(str(z.betrag)) for z in vorauszahlungen(db, b)), Decimal("0.00"))
+
+
+def vorauszahlung_erfassen(db: Session, b: Buchung, betrag: Decimal, zahlungsart: str, datum: date | None = None) -> Zahlung:
+    """Zahlung beim Einchecken (oder während des Aufenthalts); der Gast bleibt auf dem Platz."""
+    if b.rechnung is not None:
+        raise RechnungFehler(f"Für diesen Aufenthalt gibt es bereits die Rechnung {b.rechnung.nummer}")
+    betrag = Decimal(betrag).quantize(Decimal("0.01"))
+    if betrag <= 0:
+        raise RechnungFehler("Bitte einen Betrag über 0 eingeben")
+    if zahlungsart not in erlaubte_zahlungsarten(db):
+        raise RechnungFehler("Bitte eine Zahlungsart wählen")
+    datum = datum or date.today()
+    if datum > date.today():
+        raise RechnungFehler("Das Zahlungsdatum darf nicht in der Zukunft liegen")
+    z = Zahlung(bezug_typ=BEZUG_VORAUSZAHLUNG, bezug_id=b.id, betrag=betrag, zahlungsart=zahlungsart, status="eingegangen",
+                referenz="Vorauszahlung", eingegangen_am=_zeitpunkt(datum), abgeglichen_von="manuell")
+    db.add(z)
+    db.commit()
+    db.refresh(z)
+    return z
+
+
+def vorauszahlung_entfernen(db: Session, b: Buchung, zahlung_id) -> None:
+    """Irrtümlich erfasste Vorauszahlung zurücknehmen (nur vor der Rechnung)."""
+    z = db.get(Zahlung, zahlung_id)
+    if z is None or z.bezug_typ != BEZUG_VORAUSZAHLUNG or z.bezug_id != b.id or z.status != "eingegangen":
+        raise RechnungFehler("Vorauszahlung nicht gefunden")
+    if b.rechnung is not None:
+        raise RechnungFehler("Die Vorauszahlung ist in einer Rechnung verrechnet – zuerst die Rechnung stornieren")
+    z.status = "storniert"
+    db.commit()
 
 
 def _kurz(d: date) -> str:
@@ -139,7 +193,9 @@ def erstellen(db: Session, b: Buchung, zahlungsart: str | None, heute: date | No
     rechnung.mwst_betrag_total = sum((m for _, m in mwst_je_satz((p.betrag, p.mwstsatz_prozent) for p in positionen).values()),
                                      Decimal("0.00"))
     rechnung.anzahlung = min(anzahlung_der_buchung(db, b), rechnung.gesamtbetrag) if rechnung.gesamtbetrag > 0 else Decimal("0.00")
-    if zahlungsart or rechnung.restbetrag <= 0:
+    rechnung.vorauszahlung = vorauszahlung_der_buchung(db, b)
+    # gedeckt: sofort bezahlt; Rückerstattung nur mit Zahlungsart (sonst offen, bis sie erfasst ist)
+    if zahlungsart or rechnung.restbetrag == 0:
         bezahlen(db, rechnung, zahlungsart, heute, commit=False)
     db.commit()
     db.refresh(rechnung)
@@ -147,19 +203,19 @@ def erstellen(db: Session, b: Buchung, zahlungsart: str | None, heute: date | No
 
 
 def bezahlen(db: Session, r: Rechnung, zahlungsart: str | None, datum: date | None = None, commit: bool = True) -> Rechnung:
-    """Restbetrag als bezahlt erfassen (Schlusszahlung als Zahlung zur Rechnung)."""
+    """Restbetrag als bezahlt erfassen (Schlusszahlung als Zahlung zur Rechnung; negativ = Rückerstattung)."""
     if r.status == "storniert":
         raise RechnungFehler("Die Rechnung ist storniert")
     if r.status == "bezahlt":
         raise RechnungFehler("Die Rechnung ist bereits bezahlt")
     rest = r.restbetrag
-    if rest > 0:
+    if rest != 0:
         if zahlungsart not in erlaubte_zahlungsarten(db):
-            raise RechnungFehler("Bitte eine Zahlungsart wählen")
+            raise RechnungFehler("Bitte eine Zahlungsart wählen" + (" für die Rückerstattung" if rest < 0 else ""))
         db.add(Zahlung(bezug_typ="rechnung", bezug_id=r.id, betrag=rest, zahlungsart=zahlungsart, status="eingegangen",
-                       referenz=r.nummer, eingegangen_am=datetime.combine(datum or date.today(), datetime.min.time(),
-                                                                           tzinfo=timezone.utc)))
-    r.status, r.zahlungsart, r.bezahlt_am = "bezahlt", zahlungsart if rest > 0 else None, datum or date.today()
+                       referenz=r.nummer if rest > 0 else f"Rückerstattung {r.nummer}",
+                       eingegangen_am=_zeitpunkt(datum or date.today())))
+    r.status, r.zahlungsart, r.bezahlt_am = "bezahlt", zahlungsart if rest != 0 else None, datum or date.today()
     if commit:
         db.commit()
         db.refresh(r)

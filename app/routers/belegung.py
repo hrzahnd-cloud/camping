@@ -12,7 +12,9 @@ Neben Reservationen erscheinen Aufenthalte (Buchungen, Check-in am
 Anreisetag oder ohne Reservation). Die Zeile «Auslastung» zählt nur, was
 einen Platz belegt (siehe app/services/belegung.py).
 """
+from collections import defaultdict
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.reservation import Reservationsanfrage
+from app.models.reservation import Reservationsanfrage, Zahlung
 from app.services import belegung as bel
 from app.services.leistungen import personen_je_nacht
 
@@ -49,6 +51,8 @@ class BelegungEintrag(BaseModel):
     kinder: int
     status: str
     akzeptiert: bool
+    vorausbezahlt: str | None = None
+    """Aufenthalte: beim Einchecken bezahlter Betrag (Vorauszahlung), sonst leer."""
 
 
 class TagesSumme(BaseModel):
@@ -112,6 +116,11 @@ def belegung(
     anfragen = db.execute(stmt).scalars().all()
     # Aufenthalte belegen immer einen Platz; bei «nur offene» nicht zeigen
     buchungen = [] if status == "offen" else bel.belegende_aufenthalte(db, von, bis)
+    vorauszahlungen: dict = defaultdict(lambda: Decimal("0"))
+    if buchungen:
+        for z in db.execute(select(Zahlung).where(Zahlung.bezug_typ == "buchung", Zahlung.status == "eingegangen",
+                                                  Zahlung.bezug_id.in_([b.id for b in buchungen]))).scalars():
+            vorauszahlungen[z.bezug_id] += Decimal(str(z.betrag))
 
     tage = [von + timedelta(days=i) for i in range((bis - von).days + 1)]
     summen = {t: {d: [0, 0, 0] for d in tage} for t in TYPEN}
@@ -145,7 +154,9 @@ def belegung(
         anfrage = db.get(Reservationsanfrage, b.reservationsanfrage_id) if b.reservationsanfrage_id else None
         gast = b.hauptgast
         kinder_b = (b.anzahl_kinder or 0) + (b.anzahl_kleinkinder or 0)
+        vz = vorauszahlungen.get(b.id)
         eintraege.append(BelegungEintrag(
+            vorausbezahlt=str(vz.quantize(Decimal("0.01"))) if vz else None,
             art="aufenthalt", id=str(b.id), buchung_id=str(b.id),
             anfrage_id=str(anfrage.id) if anfrage else None, nummer=anfrage.nummer if anfrage else None,
             platz=b.platz, gast_name=f"{gast.vorname} {gast.nachname}".strip() if gast else "?",

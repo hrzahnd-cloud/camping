@@ -49,6 +49,8 @@ class RechnungsDaten:
     gesamtbetrag: Decimal = Decimal("0")
     anzahlung: Decimal = Decimal("0")
     anzahlung_text: str = "Anzahlung erhalten"
+    vorauszahlung: Decimal = Decimal("0")
+    """Beim Einchecken bezahlt."""
     zahlungsvermerk: str = ""
     """z.B. «Bezahlt am 11.11.2026, TWINT. Vielen Dank!» oder Zahlungsangaben bei offener Rechnung."""
     storniert: bool = False
@@ -162,19 +164,24 @@ def rechnung_pdf(daten: RechnungsDaten) -> bytes:
     if any(p.mwstsatz_prozent == 0 for p in daten.positionen):
         c.drawRightString(rechts - 6, y, "Kurtaxe und Beherbergungsabgabe ohne MWST")
         y -= 11
-    if daten.anzahlung:
-        c.drawRightString(rechts - 6, y, "MWST auf dem Total; die Anzahlung ist darin enthalten")
+    abzuege = [(daten.anzahlung_text, daten.anzahlung), ("Vorauszahlung erhalten", daten.vorauszahlung)]
+    abzuege = [(t, b) for t, b in abzuege if b]
+    if abzuege:
+        c.drawRightString(rechts - 6, y, "MWST auf dem Total; " + ("die Zahlungen sind" if len(abzuege) > 1 else
+                          "die " + abzuege[0][0].split()[0] + " ist") + " darin enthalten")
         y -= 11
     c.setFillColor(black)
-    if daten.anzahlung:
+    if abzuege:
         y -= 6
         c.setFont("Helvetica", 10)
-        c.drawString(spalten["preis"] - 60, y, daten.anzahlung_text)
-        c.drawRightString(rechts - 6, y, "– " + _chf(daten.anzahlung))
-        y -= 16
+        for text, betrag in abzuege:
+            c.drawString(spalten["preis"] - 60, y, text)
+            c.drawRightString(rechts - 6, y, "– " + _chf(betrag))
+            y -= 16
+        rest = daten.gesamtbetrag - sum((b for _, b in abzuege), Decimal("0"))
         c.setFont("Helvetica-Bold", 11)
-        c.drawString(spalten["preis"] - 60, y, "Restbetrag")
-        c.drawRightString(rechts - 6, y, _chf(daten.gesamtbetrag - daten.anzahlung))
+        c.drawString(spalten["preis"] - 60, y, "Rückerstattung" if rest < 0 else "Restbetrag")
+        c.drawRightString(rechts - 6, y, _chf(abs(rest)))
         y -= 8
     if daten.zahlungsvermerk:
         y -= 26

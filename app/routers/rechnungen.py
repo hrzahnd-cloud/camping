@@ -191,6 +191,7 @@ class RechnungsZeile(BaseModel):
     reservationsnummer: str | None
     gesamtbetrag: str
     anzahlung: str
+    vorauszahlung: str = "0.00"
     restbetrag: str
     zahlungsart: str | None
     bezahlt_am: date | None
@@ -236,7 +237,8 @@ def _zeile(db: Session, r: Rechnung) -> RechnungsZeile:
     return RechnungsZeile(
         id=r.id, nummer=r.nummer, datum=r.datum, status=r.status, gast_name=f"{r.kunde.vorname} {r.kunde.nachname}",
         buchung_id=b.id, von=b.von, bis=b.bis, reservationsnummer=anfrage.nummer if anfrage else None,
-        gesamtbetrag=_geld(r.gesamtbetrag), anzahlung=_geld(r.anzahlung), restbetrag=_geld(r.restbetrag),
+        gesamtbetrag=_geld(r.gesamtbetrag), anzahlung=_geld(r.anzahlung), vorauszahlung=_geld(r.vorauszahlung),
+        restbetrag=_geld(r.restbetrag),
         zahlungsart=r.zahlungsart, bezahlt_am=r.bezahlt_am)
 
 
@@ -324,8 +326,16 @@ def _pdf_daten(db: Session, r: Rechnung) -> RechnungsDaten:
     kunde = [f"{g.vorname} {g.nachname}", g.strasse or "", " ".join(x for x in (g.plz, g.ort) if x), g.land if g.land and g.land != "CH" else ""]
     if r.status == "bezahlt":
         art = ra.ZAHLUNGSARTEN.get(r.zahlungsart or "", "")
-        vermerk = (f"Bezahlt am {r.bezahlt_am.strftime('%d.%m.%Y')}" + (f", {art}" if art else " (mit der Anzahlung)") + ". Vielen Dank!"
-                   if r.bezahlt_am else "Bezahlt. Vielen Dank!")
+        rueck = r.restbetrag < 0
+        ohne = " (mit der Vorauszahlung)" if Decimal(str(r.vorauszahlung or 0)) else " (mit der Anzahlung)"
+        if rueck:
+            vermerk = (f"Rückerstattung {art} am {r.bezahlt_am.strftime('%d.%m.%Y')}. Vielen Dank!" if r.bezahlt_am
+                       else "Rückerstattung erfolgt. Vielen Dank!")
+        else:
+            vermerk = (f"Bezahlt am {r.bezahlt_am.strftime('%d.%m.%Y')}" + (f", {art}" if art else ohne) + ". Vielen Dank!"
+                       if r.bezahlt_am else "Bezahlt. Vielen Dank!")
+    elif r.status == "offen" and r.restbetrag < 0:
+        vermerk = "Die Rückerstattung erhalten Sie direkt bei der Abreise."
     elif r.status == "offen":
         teile = ["Bitte überweisen Sie den Restbetrag innert 30 Tagen" + (f" mit dem Vermerk «Rechnung {r.nummer}»." if r.nummer else ".")]
         if betrieb.get("iban"):
@@ -343,6 +353,7 @@ def _pdf_daten(db: Session, r: Rechnung) -> RechnungsDaten:
                                            einzelpreis=Decimal(str(p.einzelpreis)), betrag=Decimal(str(p.betrag)),
                                            mwstsatz_prozent=Decimal(str(p.mwstsatz_prozent))) for p in r.positionen],
         gesamtbetrag=Decimal(str(r.gesamtbetrag)), anzahlung=Decimal(str(r.anzahlung or 0)),
+        vorauszahlung=Decimal(str(r.vorauszahlung or 0)),
         zahlungsvermerk=vermerk, storniert=r.status == "storniert", logo=(logo.lesen(db) or (None,))[0])
 
 
