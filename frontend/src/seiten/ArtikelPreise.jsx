@@ -181,8 +181,8 @@ export default function ArtikelPreise({ eingebettet = false }) {
                 </tbody>
               </table>
             </div>
-            <p className="hinweis klein">Kurtaxe (CHF 3.50, Erwachsene) und Beherbergungsabgabe (CHF 1.00) sind Abgaben und
-              werden separat berechnet. MWST-Sätze unter Einstellungen.</p>
+            <p className="hinweis klein">Kurtaxe (CHF 3.50, kurtaxepflichtige Erwachsene) wird separat berechnet und dem Gast verrechnet.
+              Die Beherbergungsabgabe (CHF 1.00) übernimmt der Betrieb; sie erscheint nur in den Auswertungen. MWST-Sätze unter Einstellungen.</p>
           </section>
 
           <div className={`speicherleiste${geaendert ? " aktiv" : ""}`}>

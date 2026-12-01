@@ -162,14 +162,15 @@ function Uebernachtungen({ d, vergleich }) {
   return (
     <section className="karte auswertung-karte">
       <p className="hinweis">Nach <strong>Nacht</strong> aus den Aufenthalten (eingecheckt und abgereist) – als Kontrolle zur Abrechnung über Feratel.
-        Kurtaxe nur für kurtaxepflichtige Erwachsene, Beherbergungsabgabe für alle Erwachsenen.</p>
+        Kurtaxe nur für kurtaxepflichtige Erwachsene (bezahlen die Gäste), Beherbergungsabgabe für alle Erwachsenen –
+        diese <strong>übernimmt der Betrieb</strong>, sie steht nicht auf den Rechnungen.</p>
       {zeilen.length === 0 ? <p className="leer">Keine Übernachtungen {a.jahr}{vergleich ? ` oder ${vergleich}` : ""}.</p> : (
         <div className="tabelle-rahmen">
           <table className="auswertung">
             <thead><tr><th>Monat</th><th className="zahl">Ankünfte</th><th className="zahl">Personennächte</th>{v && <th className="zahl">{v.jahr}</th>}{v && <th className="zahl">±</th>}
               <th className="balken-spalte"><span className="sr-only">Vergleich</span></th>
               <th className="zahl">Erw.</th><th className="zahl">davon KT</th><th className="zahl">Kinder</th><th className="zahl">Kleink.</th>
-              <th className="zahl">Kurtaxe</th><th className="zahl">Beherb.-Abgabe</th>{v && <th className="zahl">Taxen {v.jahr}</th>}
+              <th className="zahl">Kurtaxe</th><th className="zahl" title="vom Betrieb getragen">Beherb.-Abgabe (Betrieb)</th>{v && <th className="zahl">Taxen {v.jahr}</th>}
               {plaetze.map((p) => <th key={p} className="zahl">Nächte {TYP[p] ?? p}</th>)}</tr></thead>
             <tbody>
               {zeilen.map((m) => (
@@ -221,15 +222,22 @@ function Saison({ s }) {
         <div><span>Rechnungen{r.von ? ` (${r.von} – ${r.bis})` : ""}</span><strong>{r.anzahl}</strong>{r.storniert > 0 && <em>{r.storniert} storniert, nicht gezählt</em>}</div>
         <div><span>Total Rechnungen</span><strong>CHF {zahl(r.total)}</strong><em>inkl. MWST und Taxen</em></div>
         <div><span>Einnahmen (Zahlungseingang)</span><strong>CHF {zahl(s.einnahmen.einnahmen)}</strong></div>
-        <div><span>Taxen</span><strong>CHF {zahl(s.taxen_total)}</strong><em>durchlaufend</em></div>
+        <div><span>Kurtaxe auf Rechnungen</span><strong>CHF {zahl(s.taxen_total)}</strong><em>von den Gästen, durchlaufend</em></div>
+        <div><span>Beherbergungsabgabe</span><strong>CHF {zahl(s.taxen_abrechnung.beherbergungsabgabe)}</strong><em>vom Betrieb getragen</em></div>
       </div>
       <div className="saison-raster-auswertung">
         <div>
           <h3>MWST auf den Rechnungstotalen</h3>
           <table className="auswertung klein"><thead><tr><th>Satz</th><th className="zahl">Brutto</th><th className="zahl">MWST</th><th className="zahl">Netto</th></tr></thead>
             <tbody>{s.mwst_auf_rechnungen.map((m) => <tr key={m.satz}><th scope="row">{m.satz} %</th><td className="zahl">{zahl(m.brutto)}</td><td className="zahl">{zahl(m.mwst)}</td><td className="zahl">{zahl(m.netto)}</td></tr>)}</tbody></table>
-          <h3>Taxen</h3>
+          <h3>Taxen auf den Rechnungen</h3>
           <table className="auswertung klein"><tbody>{s.taxen.map((t) => <tr key={t.bezeichnung}><th scope="row">{t.bezeichnung}</th><td className="zahl">{zahl(t.betrag)}</td></tr>)}</tbody></table>
+          <h3>Taxen-Abrechnung nach Nacht</h3>
+          <table className="auswertung klein"><tbody>
+            <tr><th scope="row">Kurtaxe <span className="leise">({ganz(s.taxen_abrechnung.erwachsene_kurtaxe)} Personennächte, Gäste)</span></th><td className="zahl">{zahl(s.taxen_abrechnung.kurtaxe)}</td></tr>
+            <tr><th scope="row">Beherbergungsabgabe <span className="leise">({ganz(s.taxen_abrechnung.erwachsene)} Personennächte, Betrieb)</span></th><td className="zahl">{zahl(s.taxen_abrechnung.beherbergungsabgabe)}</td></tr>
+          </tbody><tfoot><tr><th scope="row">Total abzuliefern</th><td className="zahl">{zahl(s.taxen_abrechnung.total)}</td></tr></tfoot></table>
+          <p className="hinweis klein">Grundlage wie die Meldung über Feratel; Abweichungen zur Kurtaxe auf den Rechnungen entstehen durch offene oder noch nicht abgerechnete Aufenthalte.</p>
           <h3>Einnahmen je Zahlungsart</h3>
           <table className="auswertung klein"><tbody>{Object.entries(s.einnahmen.zahlungsarten).map(([k, b]) => <tr key={k}><th scope="row">{k}</th><td className="zahl">{zahl(b)}</td></tr>)}
             <tr><th scope="row">MWST (vereinnahmt)</th><td className="zahl">{zahl(s.einnahmen.mwst)}</td></tr></tbody></table>

@@ -59,12 +59,11 @@ def test_rechnung_bei_abreise_mit_saisonzeilen_taxen_und_anzahlung(client, db, g
         ("Camper, Hauptsaison", "1", "18.00", "18.00", "3.8"),
         ("Umweltabgabe", "2", "1.00", "2.00", "3.8"),
         ("Kurtaxe Aeschi", "4", "3.50", "14.00", "0"),
-        ("Beherbergungsabgabe Kanton Bern", "4", "1.00", "4.00", "0"),
-    ]
-    assert (d["gesamtbetrag"], d["anzahlung"], d["restbetrag"]) == ("91.40", "50.00", "41.40")
+    ]   # Beherbergungsabgabe trägt der Betrieb – nicht auf der Rechnung
+    assert (d["gesamtbetrag"], d["anzahlung"], d["restbetrag"]) == ("87.40", "50.00", "37.40")
     assert d["reservationsnummer"] is not None
     schluss = db.query(Zahlung).filter_by(bezug_typ="rechnung").one()
-    assert (Decimal(str(schluss.betrag)), schluss.zahlungsart) == (Decimal("41.40"), "twint")
+    assert (Decimal(str(schluss.betrag)), schluss.zahlungsart) == (Decimal("37.40"), "twint")
     # Aufenthalt ist gesperrt, zweite Rechnung nicht möglich
     auf = client.get(f"/aufenthalte/{bid}").json()
     assert auf["hat_rechnung"] and auf["rechnung_nummer"] == d["nummer"]
@@ -101,7 +100,7 @@ def test_offen_bezahlen_karte_erst_nach_freigabe(client, db, grunddaten):
 
 def test_anzahlung_deckt_alles(client, db, grunddaten):
     d = client.post(f"/rechnungen/aus-aufenthalt/{_aufenthalt(db, anzahlung='200')}", json={}).json()
-    assert (d["status"], d["anzahlung"], d["restbetrag"], d["zahlungsart"]) == ("bezahlt", "91.40", "0.00", None)
+    assert (d["status"], d["anzahlung"], d["restbetrag"], d["zahlungsart"]) == ("bezahlt", "87.40", "0.00", None)
 
 
 def test_storno_gibt_aufenthalt_frei_nummer_bleibt(client, db, grunddaten):
@@ -128,7 +127,7 @@ def test_zwaergli_rechnung_mit_inbegriffenen_personen_und_wassertank(client, db,
     assert p["Zwärgli"] == "80.00" and p["Erwachsene (ab 16)"] == "48.00"
     assert p["Inbegriffen im Zwärgli (2 Personen je Nacht)"] == "-32.00"
     assert p["Wassertankfüllung, 10.7. – ab 2 Nächten inbegriffen"] == "0.00"
-    assert d["gesamtbetrag"] == "123.00"   # 80 + 48 − 32 + Kurtaxe 21 + Beherbergungsabgabe 6
+    assert d["gesamtbetrag"] == "117.00"   # 80 + 48 − 32 + Kurtaxe 21 (Beherbergungsabgabe trägt der Betrieb)
 
 
 def test_logo_und_mwst_auf_dem_total(client, db, grunddaten):

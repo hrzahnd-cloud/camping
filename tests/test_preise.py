@@ -93,7 +93,7 @@ def test_aufenthalt_preise_ueber_saisonwechsel_mit_taxen(client, db, grunddaten)
     erw = next(z for z in d["preise"]["zeilen"] if z["bezeichnung"] == "Erwachsene (ab 16)")
     assert erw["einzelpreise"] == ["7.00", "8.00"] and erw["einzelpreis"] is None
     assert d["preise"]["total"] == "73.40" and d["preise"]["fehlende_preise"] is False
-    assert d["preise"]["total_mit_taxen"] == "91.40"   # + Kurtaxe 14.00 + Beherbergungsabgabe 4.00
+    assert d["preise"]["total_mit_taxen"] == "87.40"   # + Kurtaxe 14.00 (Beherbergungsabgabe trägt der Betrieb)
     assert d["preise"]["mwst_total"] != "0.00"
 
 
@@ -141,23 +141,23 @@ def test_richtpreis_hauptsaison_mit_kleinkind(db, grunddaten):
     a = _anfrage(db, "wohnwagen", date(2027, 7, 2), date(2027, 7, 5), e=2, k=1, kk=1)
     text, warnung = richtpreis.text(db, a, "de")
     assert warnung is None
-    assert text == ("Unverbindlicher Preis pro Nacht (Hauptsaison): CHF 47.00\n"
+    assert text == ("Unverbindlicher Preis pro Nacht (Hauptsaison): CHF 45.00\n"
                     "Wohnwagen CHF 17.00, 2 Erwachsene à CHF 8.00, 1 Kind à CHF 4.00, Umweltabgabe CHF 1.00, "
-                    "Kurtaxe und Beherbergungsabgabe CHF 9.00, 1 Kleinkind gratis")
+                    "Kurtaxe CHF 7.00, 1 Kleinkind gratis")
     fr, _ = richtpreis.text(db, a, "fr")
-    assert fr.startswith("Prix indicatif par nuit (haute saison) : CHF 47.00") or fr.startswith("Prix indicatif par nuit (haute saison): CHF 47.00")
+    assert fr.startswith("Prix indicatif par nuit (haute saison) : CHF 45.00") or fr.startswith("Prix indicatif par nuit (haute saison): CHF 45.00")
 
 
 def test_richtpreis_ueber_saisonwechsel_und_zwaergli(db, grunddaten):
     a = _anfrage(db, "zeltwiese", date(2027, 6, 29), date(2027, 7, 2), e=2, k=1)
     text, _ = richtpreis.text(db, a, "de")
     teile = text.split("\n\n")
-    assert teile[0].startswith("Unverbindlicher Preis pro Nacht (Vorsaison, 2 Nächte): CHF 39.40")
-    assert teile[1].startswith("Unverbindlicher Preis pro Nacht (Hauptsaison, 1 Nacht): CHF 44.00")
+    assert teile[0].startswith("Unverbindlicher Preis pro Nacht (Vorsaison, 2 Nächte): CHF 37.40")
+    assert teile[1].startswith("Unverbindlicher Preis pro Nacht (Hauptsaison, 1 Nacht): CHF 42.00")
     z = _anfrage(db, "zwaergli", date(2027, 8, 1), date(2027, 8, 3), e=3)
     text, _ = richtpreis.text(db, z, "de")
-    assert text == ("Unverbindlicher Preis pro Nacht (Hauptsaison): CHF 61.50\n"
-                    "Zwärgli für 2 Personen CHF 40.00, 1 weitere Person à CHF 8.00, Kurtaxe und Beherbergungsabgabe CHF 13.50")
+    assert text == ("Unverbindlicher Preis pro Nacht (Hauptsaison): CHF 58.50\n"
+                    "Zwärgli für 2 Personen CHF 40.00, 1 weitere Person à CHF 8.00, Kurtaxe CHF 10.50")
     winter = _anfrage(db, "camper", date(2026, 11, 20), date(2026, 11, 22))
     text, warnung = richtpreis.text(db, winter, "de")
     assert text == "" and "20.11.2026" in warnung
@@ -175,7 +175,7 @@ def test_bestaetigung_mit_preis_nur_bei_eingeschaltetem_modul(client, db, grundd
     assert "Unverbindlicher Preis" not in ohne["text"] and not any("Preis" in w for w in ohne["warnungen"])
     client.put("/einstellungen/module/artikel", json={"aktiv": True})
     mit = vorbereiten()
-    assert "Unverbindlicher Preis pro Nacht (Hauptsaison): CHF 44.00" in mit["text"]   # 18 + 2×8 + 1 + 2×4.50
+    assert "Unverbindlicher Preis pro Nacht (Hauptsaison): CHF 42.00" in mit["text"]   # 18 + 2×8 + 1 + 2×3.50 Kurtaxe
     assert mit["text"].index("Personen:") < mit["text"].index("Unverbindlicher Preis") < mit["text"].index("Wir freuen")
 
 

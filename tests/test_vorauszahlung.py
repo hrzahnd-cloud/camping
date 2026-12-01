@@ -9,7 +9,7 @@ from app.seed import grunddaten_einspielen
 from app.services import auswertung as aw
 from tests.test_rechnungen import _aufenthalt
 
-# 30.6.–2.7.: Camper, 2 E, 1 K → Total 91.40 (siehe test_rechnungen)
+# 30.6.–2.7.: Camper, 2 E, 1 K → Total 87.40 (siehe test_rechnungen)
 
 
 @pytest.fixture
@@ -20,17 +20,17 @@ def grunddaten(db):
 
 def test_vorauszahlung_gedeckt_rechnung_sofort_bezahlt(client, db, grunddaten):
     bid = _aufenthalt(db, status="eingecheckt")
-    r = client.post(f"/aufenthalte/{bid}/vorauszahlungen", json={"betrag": "91.40", "zahlungsart": "bar", "datum": "2026-06-30"})
+    r = client.post(f"/aufenthalte/{bid}/vorauszahlungen", json={"betrag": "87.40", "zahlungsart": "bar", "datum": "2026-06-30"})
     assert r.status_code == 201, r.text
     auf = r.json()
-    assert auf["status"] == "eingecheckt" and auf["vorauszahlung"] == "91.40" and not auf["hat_rechnung"]
-    assert [(v["betrag"], v["zahlungsart"], v["datum"]) for v in auf["vorauszahlungen"]] == [("91.40", "bar", "2026-06-30")]
+    assert auf["status"] == "eingecheckt" and auf["vorauszahlung"] == "87.40" and not auf["hat_rechnung"]
+    assert [(v["betrag"], v["zahlungsart"], v["datum"]) for v in auf["vorauszahlungen"]] == [("87.40", "bar", "2026-06-30")]
     # bleibt änderbar und in Liste/Belegung sichtbar
     assert client.patch(f"/aufenthalte/{bid}", json={"platz": "7"}).status_code == 200
     liste = client.get("/aufenthalte?status=eingecheckt").json()
-    assert liste[0]["vorauszahlung"] == "91.40"
+    assert liste[0]["vorauszahlung"] == "87.40"
     bel = client.get("/belegung?von=2026-06-30&bis=2026-07-01").json()
-    assert [e["vorausbezahlt"] for e in bel["eintraege"] if e["art"] == "aufenthalt"] == ["91.40"]
+    assert [e["vorausbezahlt"] for e in bel["eintraege"] if e["art"] == "aufenthalt"] == ["87.40"]
     # Quittung
     zid = auf["vorauszahlungen"][0]["id"]
     q = client.get(f"/aufenthalte/{bid}/vorauszahlungen/{zid}/quittung")
@@ -38,7 +38,7 @@ def test_vorauszahlung_gedeckt_rechnung_sofort_bezahlt(client, db, grunddaten):
     # Abreise, Rechnung ohne Zahlungsart: gedeckt → bezahlt, keine weitere Zahlung
     assert client.post(f"/aufenthalte/{bid}/abreise", json={"datum": "2026-07-02"}).status_code == 200
     d = client.post(f"/rechnungen/aus-aufenthalt/{bid}", json={}).json()
-    assert (d["gesamtbetrag"], d["vorauszahlung"], d["restbetrag"], d["status"]) == ("91.40", "91.40", "0.00", "bezahlt")
+    assert (d["gesamtbetrag"], d["vorauszahlung"], d["restbetrag"], d["status"]) == ("87.40", "87.40", "0.00", "bezahlt")
     assert db.query(Zahlung).filter_by(bezug_typ="rechnung").count() == 0
     assert client.get(f"/rechnungen/{d['id']}/pdf").content.startswith(b"%PDF")
     # verrechnet: nicht mehr entfernbar
@@ -54,7 +54,7 @@ def test_verlaengert_nachzahlung_und_frueher_weg_rueckerstattung(client, db, gru
     client.post(f"/aufenthalte/{bid}/vorauszahlungen", json={"betrag": "60", "zahlungsart": "twint"})
     client.post(f"/aufenthalte/{bid}/abreise", json={"datum": "2026-07-02"})
     d = client.post(f"/rechnungen/aus-aufenthalt/{bid}", json={}).json()
-    assert (d["restbetrag"], d["status"]) == ("31.40", "offen")
+    assert (d["restbetrag"], d["status"]) == ("27.40", "offen")
     d = client.post(f"/rechnungen/{d['id']}/bezahlt", json={"zahlungsart": "bar"}).json()
     assert d["status"] == "bezahlt"
 
@@ -63,11 +63,11 @@ def test_verlaengert_nachzahlung_und_frueher_weg_rueckerstattung(client, db, gru
     client.post(f"/aufenthalte/{bid2}/vorauszahlungen", json={"betrag": "100", "zahlungsart": "bar"})
     client.post(f"/aufenthalte/{bid2}/abreise", json={"datum": "2026-07-02"})
     d2 = client.post(f"/rechnungen/aus-aufenthalt/{bid2}", json={}).json()
-    assert (d2["restbetrag"], d2["status"]) == ("-8.60", "offen")
+    assert (d2["restbetrag"], d2["status"]) == ("-12.60", "offen")
     d2 = client.post(f"/rechnungen/{d2['id']}/bezahlt", json={"zahlungsart": "bar"}).json()
     assert d2["status"] == "bezahlt"
     rueck = db.query(Zahlung).filter(Zahlung.betrag < 0).one()
-    assert Decimal(str(rueck.betrag)) == Decimal("-8.60") and rueck.referenz.startswith("Rückerstattung")
+    assert Decimal(str(rueck.betrag)) == Decimal("-12.60") and rueck.referenz.startswith("Rückerstattung")
     assert client.get(f"/rechnungen/{d2['id']}/pdf").status_code == 200
 
 

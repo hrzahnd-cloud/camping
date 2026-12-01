@@ -24,18 +24,18 @@ def _anzahlung_ohne_aufenthalt(db, betrag, tag):
 
 
 def test_einnahmen_vereinnahmt_aufgeteilt_nach_rechnung(client, db, grunddaten):  # noqa: F811
-    bid = _aufenthalt(db, anzahlung="50")          # Anzahlung am 5.10.2026, Aufenthalt 30.6.–2.7.2026, Total 91.40
-    client.post(f"/rechnungen/aus-aufenthalt/{bid}", json={"zahlungsart": "twint"})   # Rest 41.40 heute
+    bid = _aufenthalt(db, anzahlung="50")          # Anzahlung am 5.10.2026, Aufenthalt 30.6.–2.7.2026, Total 87.40 (Beherbergungsabgabe trägt der Betrieb)
+    client.post(f"/rechnungen/aus-aufenthalt/{bid}", json={"zahlungsart": "twint"})   # Rest 37.40 heute
     _anzahlung_ohne_aufenthalt(db, "100", date(2026, 8, 10))
     d = client.get("/auswertungen/einnahmen?jahr=2026&vergleich=2025").json()
     m = {x["monat"]: x for x in d["aktuell"]["monate"]}
     assert m[8]["einnahmen"] == "100.00" and m[8]["vorlaeufig"] == "100.00" and m[8]["saetze"][0]["satz"] == "3.8"
-    assert m[10]["einnahmen"] == "50.00" and m[10]["taxen"] == "9.85" and m[10]["umsatz_mwst_pflichtig"] == "40.15"
+    assert m[10]["einnahmen"] == "50.00" and m[10]["taxen"] == "8.01" and m[10]["umsatz_mwst_pflichtig"] == "41.99"
     rest = m[HEUTE.month] if HEUTE.year == 2026 else None
     if rest is not None and HEUTE.month != 10:
-        assert rest["einnahmen"] == "41.40" and rest["zahlungsarten"] == {"TWINT": "41.40"}
+        assert rest["einnahmen"] == "37.40" and rest["zahlungsarten"] == {"TWINT": "37.40"}
     t = d["aktuell"]["total"]
-    assert (t["einnahmen"], t["taxen"], t["umsatz_mwst_pflichtig"]) == ("191.40", "18.00", "173.40")
+    assert (t["einnahmen"], t["taxen"], t["umsatz_mwst_pflichtig"]) == ("187.40", "14.00", "173.40")
     assert t["mwst"] == str((Decimal("173.40") - Decimal("173.40") / Decimal("1.038")).quantize(Decimal("0.01")))
     assert d["vergleich"]["total"]["einnahmen"] == "0.00"
 
@@ -57,9 +57,12 @@ def test_saison_mit_excel_und_pdf(client, db, grunddaten):  # noqa: F811
     client.post(f"/rechnungen/aus-aufenthalt/{bid}", json={})          # bleibt offen
     _anzahlung_ohne_aufenthalt(db, "100", date(2026, 8, 10))
     s = client.get(f"/auswertungen/saison?jahr={HEUTE.year}").json()
-    assert s["rechnungen"]["anzahl"] == 1 and s["rechnungen"]["total"] == "91.40"
+    assert s["rechnungen"]["anzahl"] == 1 and s["rechnungen"]["total"] == "87.40"
     assert s["mwst_auf_rechnungen"][0]["satz"] == "3.8" and s["mwst_auf_rechnungen"][0]["brutto"] == "73.40"
-    assert s["taxen_total"] == "18.00" and s["offene_rechnungen"][0]["restbetrag"] == "41.40"
+    assert s["taxen_total"] == "14.00" and s["offene_rechnungen"][0]["restbetrag"] == "37.40"
+    if HEUTE.year == 2026:   # Beherbergungsabgabe: nicht auf der Rechnung, aber in der Abrechnung nach Nacht
+        assert s["taxen_abrechnung"] == {"kurtaxe": "14.00", "beherbergungsabgabe": "4.00", "total": "18.00",
+                                         "erwachsene_kurtaxe": 4, "erwachsene": 4}
     assert s["leistungen"][0]["bezeichnung"] == "Camper" and s["leistungen"][0]["betrag"] == "34.00"
     assert all("E" not in l["menge"] for l in s["leistungen"])
     x = client.get(f"/auswertungen/saison/{HEUTE.year}.xlsx")

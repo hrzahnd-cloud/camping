@@ -3,7 +3,8 @@ Unverbindlicher Preis pro Nacht für die Bestätigungsmail (Platzhalter {{preisP
 
 So vom Betrieb gewünscht (November 2026): bei einer vollständigen Anfrage der
 Preis pro Nacht aus Erwachsenen und Kindern (Kleinkinder gratis), Zelt/
-Wohnwagen/Camper, Umweltabgabe sowie Kurtaxe und Beherbergungsabgabe;
+Wohnwagen/Camper, Umweltabgabe sowie Kurtaxe (die Beherbergungsabgabe übernimmt
+seit Dezember 2026 der Betrieb);
 Zwärgli und Spycher pro Nacht für 2 Personen (weitere Personen zum
 Personenpreis), dazu die Taxen. Ohne MWST-Angabe. Fahrzeuge sind nicht
 enthalten (bei der Anfrage unbekannt).
@@ -32,22 +33,22 @@ UNTERKUNFT = ("zwaergli", "spycher")
 T = {
     "de": {"titel": "Unverbindlicher Preis pro Nacht", "nacht": ("Nacht", "Nächte"), "e": ("Erwachsene/r", "Erwachsene"),
            "k": ("Kind", "Kinder"), "kk": ("Kleinkind gratis", "Kleinkinder gratis"), "je": "à", "umwelt": "Umweltabgabe",
-           "taxen": "Kurtaxe und Beherbergungsabgabe", "personen2": "für 2 Personen", "weitere": ("weitere Person", "weitere Personen"),
+           "taxen": "Kurtaxe", "personen2": "für 2 Personen", "weitere": ("weitere Person", "weitere Personen"),
            "saison": {"vorsaison": "Vorsaison", "hauptsaison": "Hauptsaison", "nachsaison": "Nachsaison"},
            "typ": {"zeltwiese": "Zelt", "wohnwagen": "Wohnwagen", "camper": "Camper", "zwaergli": "Zwärgli", "spycher": "Spycher"}},
     "fr": {"titel": "Prix indicatif par nuit", "nacht": ("nuit", "nuits"), "e": ("adulte", "adultes"),
            "k": ("enfant", "enfants"), "kk": ("petit enfant gratuit", "petits enfants gratuits"), "je": "à", "umwelt": "taxe environnementale",
-           "taxen": "taxe de séjour et taxe d’hébergement", "personen2": "pour 2 personnes", "weitere": ("personne supplémentaire", "personnes supplémentaires"),
+           "taxen": "taxe de séjour", "personen2": "pour 2 personnes", "weitere": ("personne supplémentaire", "personnes supplémentaires"),
            "saison": {"vorsaison": "avant-saison", "hauptsaison": "haute saison", "nachsaison": "arrière-saison"},
            "typ": {"zeltwiese": "tente", "wohnwagen": "caravane", "camper": "camping-car", "zwaergli": "Zwärgli", "spycher": "Spycher"}},
     "it": {"titel": "Prezzo indicativo per notte", "nacht": ("notte", "notti"), "e": ("adulto", "adulti"),
            "k": ("bambino", "bambini"), "kk": ("bimbo piccolo gratis", "bimbi piccoli gratis"), "je": "a", "umwelt": "tassa ambientale",
-           "taxen": "tassa di soggiorno e tassa d’alloggio", "personen2": "per 2 persone", "weitere": ("persona in più", "persone in più"),
+           "taxen": "tassa di soggiorno", "personen2": "per 2 persone", "weitere": ("persona in più", "persone in più"),
            "saison": {"vorsaison": "bassa stagione", "hauptsaison": "alta stagione", "nachsaison": "bassa stagione"},
            "typ": {"zeltwiese": "tenda", "wohnwagen": "roulotte", "camper": "camper", "zwaergli": "Zwärgli", "spycher": "Spycher"}},
     "en": {"titel": "Indicative price per night", "nacht": ("night", "nights"), "e": ("adult", "adults"),
            "k": ("child", "children"), "kk": ("infant free", "infants free"), "je": "at", "umwelt": "environmental fee",
-           "taxen": "tourist tax and accommodation levy", "personen2": "for 2 people", "weitere": ("additional person", "additional people"),
+           "taxen": "tourist tax", "personen2": "for 2 people", "weitere": ("additional person", "additional people"),
            "saison": {"vorsaison": "pre-season", "hauptsaison": "high season", "nachsaison": "post-season"},
            "typ": {"zeltwiese": "tent", "wohnwagen": "caravan", "camper": "camper van", "zwaergli": "Zwärgli", "spycher": "Spycher"}},
 }
@@ -92,7 +93,7 @@ def berechnen(db: Session, a: Reservationsanfrage) -> tuple[list[Abschnitt], str
                 posten.append(("k", k_zahl, p("KINDER")))
             if a.stellplatz_typ in MIT_UMWELTABGABE:
                 posten.append(("umwelt", 1, p("UMWELTABGABE")))
-            taxe = sum((Decimal(str(s.betrag_pro_nacht)) for typ in ("kurtaxe_gemeinde", "beherbergungsabgabe_kanton")
+            taxe = sum((Decimal(str(s.betrag_pro_nacht)) for typ in ("kurtaxe_gemeinde",)
                         if (s := _satz_fuer(saetze, typ, tag, 30)) is not None), Decimal("0.00"))
             if e and taxe:
                 posten.append(("taxen", e, taxe))

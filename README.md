@@ -98,7 +98,7 @@ Aufenthalt; ein solches Zusatzzelt zählt nicht als eigener Stellplatz. Die Umwe
 beim Check-in automatisch dazu: pro Stellplatz (Zelt, Wohnwagen, Camper) und Nacht.
 Fahrzeuge: Der Check-in schlägt bei Zelt und Wohnwagen 1 Auto vor (bei Camper, Zwärgli, Spycher
 keines); Autos und Motorräder sind anpassbar, Fahrräder werden nicht erfasst. Taxen je Personennacht:
-Beherbergungsabgabe für alle Erwachsenen, Kurtaxe nur für kurtaxepflichtige. Ohne das Modul
+Kurtaxe nur für kurtaxepflichtige Erwachsene (die Beherbergungsabgabe übernimmt der Betrieb, sie erscheint nur in den Auswertungen). Ohne das Modul
 bleibt der kurze Check-in samt Abreise in der Belegung wie bisher. Preise folgen mit «Artikel &
 Preise».
 
@@ -113,15 +113,14 @@ weitere Personen zum Personenpreis.
 
 **Unverbindlicher Preis in der Bestätigung:** Platzhalter `{{preisProNacht}}` (in den
 Startvorlagen enthalten; unveränderte frühere Vorlagen werden ergänzt). Preis pro Nacht aus
-Erwachsenen, Kindern (Kleinkinder gratis), Stellplatz, Umweltabgabe sowie Kurtaxe und
-Beherbergungsabgabe; Zwärgli/Spycher für 2 Personen plus weitere Personen und Taxen. Je Saison
+Erwachsenen, Kindern (Kleinkinder gratis), Stellplatz, Umweltabgabe sowie Kurtaxe; Zwärgli/Spycher für 2 Personen plus weitere Personen und Taxen. Je Saison
 eine Zeile, ohne MWST-Angabe und ohne Fahrzeuge. Nur mit Modul «Artikel & Preise»; ausserhalb
 der Saison bleibt die Zeile leer (mit Hinweis beim Vorbereiten).
 
 **Rechnungen (Modul, einschaltbar):** Register «Offen», «Bezahlt», «Storniert», «Alle»; die Suche
 findet Rechnungsnummer, Gast, Reservationsnummer und Betrag («204» oder «204,50»). Entstehen im Aufenthalt bei der Abreise («Rechnung
 erstellen»): je Leistung, Saison und Preis eine Zeile, Zwärgli/Spycher mit inbegriffenen
-Personen, Kurtaxe und Beherbergungsabgabe (ohne MWST), die Anzahlung als eigene Zeile abgezogen.
+Personen, Kurtaxe (ohne MWST; die Beherbergungsabgabe trägt der Betrieb), die Anzahlung als eigene Zeile abgezogen.
 **Vorauszahlung beim Einchecken:** Im Aufenthalt unter «Zahlung» erfassen (Betrag mit dem
 aktuellen Total vorgeschlagen, Bar/TWINT/Karte, Quittung als PDF). Der Gast bleibt «Auf dem Platz»,
 der Aufenthalt bleibt änderbar; «bezahlt» erscheint in Aufenthalten, Belegung und «Heute». Die
@@ -140,7 +139,7 @@ erfassen, PDF, Storno.
 Schlusszahlungen, je Zahlung im Verhältnis des Rechnungstotals aufgeteilt in MWST-pflichtigen
 Umsatz je Satz und durchlaufende Taxen; Anzahlungen ohne Rechnung vorläufig als Beherbergung.
 *Übernachtungen & Taxen* pro Monat nach Nacht (Kontrolle zu Feratel): Ankünfte, Personennächte
-Erwachsene/Kinder/Kleinkinder, Kurtaxe nur Pflichtige, Beherbergungsabgabe, Nächte je Stellplatz.
+Erwachsene/Kinder/Kleinkinder, Kurtaxe nur Pflichtige, Beherbergungsabgabe (vom Betrieb getragen, nicht auf den Rechnungen), Nächte je Stellplatz. Die Saison zeigt die Taxen-Abrechnung nach Nacht: Kurtaxe (Gäste), Beherbergungsabgabe (Betrieb), Total abzuliefern.
 *Saison (Buchhaltung)*: Rechnungen des Jahres, MWST auf den Rechnungstotalen, Taxen, Umsatz je
 Leistung, Einnahmen je Zahlungsart, Offenes – als Excel und PDF. Rechnungen mit Logo (Upload unter
 Betriebsangaben, gespeichert in der Datenbank); MWST je Satz einmal auf dem Total.
@@ -198,7 +197,7 @@ nicht ins laufende Image.
 | Gäste, Buchungen, Aufenthalte, Check-in/-out | ✅ Basis vorhanden |
 | Artikel/Saison/MWST: Preisfindung | ✅ funktionsfähig |
 | Rechnungserstellung: Nummernvergabe, MWST-Berechnung, PDF | ✅ funktionsfähig (Datenmodell-Ebene) |
-| Kurtaxe (Aeschi, CHF 3.50) und Beherbergungsabgabe (Kanton Bern, CHF 1.00): je Nacht, nur Personen ab 16 Jahren, automatisch auf der Rechnung (`app/services/taxen.py`, Vorschau: `GET /rechnungen/taxen-vorschau`) | ✅ funktionsfähig |
+| Kurtaxe (Aeschi, CHF 3.50) und Beherbergungsabgabe (Kanton Bern, CHF 1.00): je Nacht, nur Personen ab 16 Jahren; Kurtaxe automatisch auf der Rechnung, Beherbergungsabgabe übernimmt der Betrieb (nur Auswertungen) (`app/services/taxen.py`, Vorschau: `GET /rechnungen/taxen-vorschau`) | ✅ funktionsfähig |
 | Feratel-Gästemeldung: Meldeschein-Vorbereitung für den WebClient, Prüfung der Pflichtangaben, Protokoll der Meldescheinnummer (`/feratel/...`) | ✅ funktionsfähig (manueller Weg) |
 | Auswertungen (Umsatz nach Kunde/Monat/Artikel, Zahlungsmethoden) | ✅ Basis vorhanden (nur JSON, kein Excel/PDF-Export) |
 | Grunddaten (Preise camping-aeschi.ch, MWST-Sätze, Saisons 2026) | ✅ `app/seed.py` |
